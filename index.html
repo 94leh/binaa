@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#14213d">
-<style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>بناء لمتابعة الإنجاز</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314213d'/%3E%3Crect x='7' y='7' width='18' height='6' rx='1.5' fill='%23f2b705'/%3E%3Crect x='7' y='15' width='18' height='4' rx='1.5' fill='%23fff'/%3E%3Crect x='7' y='21' width='18' height='4' rx='1.5' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Noto+Kufi+Arabic:wght@700&display=swap">
+<style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <style>
-/* Layout: mobile-first single column, bottom tab bar on phones and top tabs on desktop.
+/* Layout: mobile-first single column; bottom tab bar on phones, top tabs on desktop.
    Signature: each student's progress is a small building of 9 bricks (3 floors x 3 stages). */
 :root{
   --bg:#eef1f5; --card:#ffffff; --ink:#14213d; --mute:#556580; --line:#d5dde8;
@@ -44,8 +45,9 @@ h1,h2,h3{font-family:var(--f-head);line-height:1.4;margin:0;text-wrap:balance}
 h2{font-size:1.5rem;margin-bottom:4px}
 h3{font-size:1.1rem}
 p{margin:0}
-button,input,textarea{font:inherit;color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .wrap{max-width:960px;margin-inline:auto}
 .muted{color:var(--mute)}
@@ -53,10 +55,13 @@ button{cursor:pointer}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:10px 22px;font-weight:700;min-height:44px}
 .btn.pri{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
-.btn.sec:hover{border-color:var(--ink)}
+.btn.sec:hover:not(:disabled){border-color:var(--ink)}
+.btn.sm{min-height:36px;padding:4px 14px;font-size:.9rem}
+.btn.dng{color:var(--no);border-color:var(--no)}
 .lnk{background:none;border:0;padding:4px 0;text-decoration:underline;text-underline-offset:4px}
 .err{color:var(--no);min-height:1.8em;font-weight:500}
 .stack{display:grid;gap:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 
 /* top bar */
 .top{border-bottom:1px solid var(--line);margin-inline:calc(-1*max(16px,env(safe-area-inset-left,0px)))}
@@ -84,11 +89,10 @@ button{cursor:pointer}
 .chip.ok,.c.ok{background:var(--okbg);color:var(--ok)}
 .chip.ex,.c.ex{background:var(--exbg);color:var(--ex)}
 .chip.no,.c.no{background:var(--nobg);color:var(--no)}
-.chip.miss,.chip.open{border:1px solid var(--line);color:var(--miss)}
+.chip.miss,.chip.open,.chip.rest{border:1px solid var(--line);color:var(--miss)}
 .c{display:grid;place-items:center;width:36px;height:36px;border-radius:6px;border:0;font-weight:700;margin-inline:auto}
 .c.miss{background:repeating-linear-gradient(135deg,transparent 0 4px,var(--line) 4px 6px);color:var(--miss);border:1px solid var(--line)}
 .c.open{border:1px dashed var(--mute);background:none;color:var(--mute)}
-.c.fut{border:0;background:none}
 
 /* login */
 .login{max-width:440px;margin:0 auto;padding-block:max(28px,env(safe-area-inset-top,0px)) 40px;display:grid;gap:18px;justify-items:center;text-align:center}
@@ -101,8 +105,7 @@ button{cursor:pointer}
 .login form{width:100%;text-align:start;display:grid;gap:10px}
 .login input{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:12px 14px;font-size:1.3rem;letter-spacing:.3em;text-align:center}
 .demo{width:100%;text-align:start;display:grid;gap:10px}
-.demo .row{display:flex;gap:10px;flex-wrap:wrap}
-.demo code{direction:ltr;unicode-bidi:isolate;font-family:ui-monospace,Menlo,monospace}
+.demo code,code{direction:ltr;unicode-bidi:isolate;font-family:ui-monospace,Menlo,monospace}
 
 /* forms */
 fieldset{border:0;margin:0;padding:0;min-width:0}
@@ -116,56 +119,105 @@ legend{font-weight:700;padding:0;margin-bottom:6px}
 .seg input:focus-visible+span,.opt input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
 .time{display:flex;gap:12px;flex-wrap:wrap}
 .time legend{width:100%}
-.time label{display:grid;gap:2px;font-size:.9rem;color:var(--mute);flex:1;min-width:110px}
-.time input,.why textarea,.mgr input{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:10px 12px;font-size:1.1rem;color:var(--ink)}
+.time label,.fld{display:grid;gap:2px;font-size:.9rem;color:var(--mute);flex:1;min-width:110px}
+input[type=number],input[type=text],input[type=date],select,textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:10px 12px;font-size:1rem;color:var(--ink)}
 .verdict{border-radius:6px;padding:10px 14px;font-size:.95rem}
 .verdict.ok{background:var(--okbg);color:var(--ok)}
 .verdict.no{background:var(--nobg);color:var(--no)}
 .why{display:grid;gap:8px}
 .why .opts{display:flex;gap:8px}
 .opt{flex:1}
-.opt input{position:absolute}
 .why textarea{resize:vertical}
 #cf{display:grid;gap:18px}
+.banner{border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent);border-radius:8px;padding:10px 14px}
 
 /* today */
 .goal{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .goal strong{display:block;font:700 1.5rem var(--f-head)}
 .sumcard{display:grid;gap:10px}
+.rest-card{text-align:center;display:grid;gap:6px;padding-block:28px}
+.rest-card h3{font-size:1.3rem}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0}
 dt{color:var(--mute)}
 dd{margin:0}
+.pts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.pts b{display:block;font:700 1.6rem var(--f-head);line-height:1.3;font-variant-numeric:tabular-nums}
+.pts span{color:var(--mute);font-size:.85rem}
+.badges{display:flex;gap:8px;flex-wrap:wrap}
+.badge{border:1px solid var(--line);color:var(--mute);border-radius:99px;padding:2px 14px;font-size:.9rem;font-weight:500}
+.badge.on{background:var(--accent);border-color:var(--accent);color:#14213d;font-weight:700}
 
-/* board */
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+/* leaderboard */
+.lb{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.lb li{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--card)}
+.lb li.me{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+.rk{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--brick-off);font:700 1rem var(--f-head);flex:none}
+.lb li:nth-child(1) .rk{background:var(--accent);color:#14213d}
+.lb .nm{flex:1;min-width:0;font-weight:700}
+.lb .nm small{display:block;font-weight:400;color:var(--mute)}
+.lb .pt{font:700 1.2rem var(--f-head);font-variant-numeric:tabular-nums}
+.lb .pt small{font:400 .8rem var(--f-body);color:var(--mute);margin-inline-start:4px}
+
+/* student calendar */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal .h{font-size:.78rem;color:var(--mute)}
+.cal button,.cal span.e{min-height:50px;border-radius:6px;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center;align-content:center;line-height:1.25;padding:2px}
+.cal span.e{border-color:transparent;background:none}
+.cal small{font-size:.7rem;color:var(--mute)}
+.cal b{font-size:.95rem}
+.cal .ok{background:var(--okbg);color:var(--ok);border-color:transparent}
+.cal .ex{background:var(--exbg);color:var(--ex);border-color:transparent}
+.cal .no{background:var(--nobg);color:var(--no);border-color:transparent}
+.cal .miss{background:repeating-linear-gradient(135deg,transparent 0 4px,var(--line) 4px 6px);color:var(--miss)}
+.cal .rest{background:var(--brick-off);color:var(--mute);border-color:transparent}
+.cal .open{border:1px dashed var(--mute)}
+.cal .tdy{outline:2px solid var(--accent)}
+
+/* mentor home */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.tile{display:grid;gap:0}
+.tile b{font:700 1.7rem var(--f-head);line-height:1.4;font-variant-numeric:tabular-nums}
+.tile span{color:var(--mute);font-size:.88rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .sc{display:grid;gap:8px;text-align:start;width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;align-content:start}
 .sc:hover{border-color:var(--ink)}
-.sc .hd{display:flex;justify-content:space-between;align-items:start;gap:8px}
-.sc b{font:700 1.15rem var(--f-head)}
-.sc .ft{display:flex;gap:12px;align-items:end;justify-content:space-between}
-.sum{display:flex;gap:18px;flex-wrap:wrap;margin:10px 0 18px;font-weight:500}
-
-/* week */
-.wkbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 14px;flex-wrap:wrap}
+.sc.flag{border-color:var(--no)}
+.sc .hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sc b{font:700 1.1rem var(--f-head)}
+.sc .rate{font:700 1.5rem var(--f-head);font-variant-numeric:tabular-nums}
+.sc .ft{display:flex;justify-content:space-between;gap:8px;color:var(--mute);font-size:.88rem;flex-wrap:wrap}
+.strip{display:flex;gap:2px;direction:rtl}
+.strip i{flex:1;height:16px;border-radius:2px;background:var(--line)}
+.strip i.ok{background:var(--ok)}
+.strip i.ex{background:var(--ex)}
+.strip i.no{background:var(--no)}
+.strip i.miss{background:repeating-linear-gradient(135deg,transparent 0 3px,var(--mute) 3px 4px);outline:1px solid var(--line);outline-offset:-1px}
+.strip i.rest{background:var(--brick-off);opacity:.55}
+.strip i.open{background:none;outline:1px dashed var(--mute);outline-offset:-1px}
+.strip i.na{background:none}
+.ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ctl .btn[aria-pressed=true]{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
+.rng{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.chartbox{overflow:hidden}
+.chartbox svg{display:block;width:100%;max-width:680px;height:auto;margin-inline:auto}
+.legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}
-table{border-collapse:collapse;width:100%;min-width:620px}
-th,td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--line)}
-thead th{font-size:.82rem;font-weight:500;color:var(--mute);line-height:1.4}
-thead th b{display:block;color:var(--ink);font-size:1rem}
-th.nm{text-align:start;position:sticky;inset-inline-start:0;background:var(--card);padding-inline:12px;font-weight:700;white-space:nowrap}
-.tdy{background:color-mix(in srgb,var(--accent) 16%,transparent)}
-td.tot{font-weight:700;font-variant-numeric:tabular-nums}
-tfoot td,tfoot th{font-size:.85rem;color:var(--mute);border-bottom:0}
-.legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-
-/* manage */
-.mgr{display:grid;gap:12px}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{padding:8px 10px;text-align:start;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{font-size:.85rem;font-weight:500;color:var(--mute)}
+tbody tr:last-child td{border-bottom:0}
+.dt td,.dt th{white-space:nowrap}
+.dt td:nth-child(5){white-space:normal;min-width:150px}
 .mgr table{min-width:0}
-.mgr td,.mgr th{text-align:start;padding:8px 10px}
-.mgr code{font-size:1.05rem;letter-spacing:.1em;direction:ltr;unicode-bidi:isolate}
-.flag{display:grid;gap:4px}
-.addrow{display:flex;gap:8px}
-.addrow input{flex:1}
+.mgr code{font-size:1.05rem;letter-spacing:.1em}
+.addrow{display:flex;gap:8px;flex-wrap:wrap}
+.addrow input[type=text]{flex:2;min-width:160px}
+.addrow input[type=number]{flex:1;min-width:110px}
+.xl{display:flex;gap:6px;flex-wrap:wrap;margin:0;padding:0;list-style:none}
+.xl li{display:flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:99px;padding:0 4px 0 12px}
+.xl button{border:0;background:none;color:var(--no);font-weight:700;padding:2px 6px}
+details summary{cursor:pointer;font-weight:700}
+details p{margin-top:8px}
 
 /* dialog + toast */
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);width:min(520px,calc(100% - 24px));padding:20px;max-height:86vh}
@@ -185,90 +237,136 @@ dialog li small{grid-column:1/-1;color:var(--mute)}
   #toast{bottom:24px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
 </style>
 </head>
 <body>
-
 <div id="app"></div>
 <dialog id="dlg"><div id="dbody"></div><div style="display:flex;justify-content:flex-start;margin-top:12px"><button class="btn sec" data-act="close">إغلاق</button></div></dialog>
 <div id="toast" aria-live="polite"><span></span></div>
-
 <script>
-document.documentElement.lang='ar';document.documentElement.dir='rtl';
+!function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"function"==typeof define&&define.amd?define(["exports"],e):e((t="undefined"!=typeof globalThis?globalThis:t||self).adhan={})}(this,function(t){"use strict";function e(t,e,n){return(e=function(t){var e=function(t,e){if("object"!=typeof t||!t)return t;var n=t[Symbol.toPrimitive];if(void 0!==n){var r=n.call(t,e);if("object"!=typeof r)return r;throw new TypeError("@@toPrimitive must return a primitive value.")}return("string"===e?String:Number)(t)}(t,"string");return"symbol"==typeof e?e:e+""}(e))in t?Object.defineProperty(t,e,{value:n,enumerable:!0,configurable:!0,writable:!0}):t[e]=n,t}function n(t,e){var n=Object.keys(t);if(Object.getOwnPropertySymbols){var r=Object.getOwnPropertySymbols(t);e&&(r=r.filter(function(e){return Object.getOwnPropertyDescriptor(t,e).enumerable})),n.push.apply(n,r)}return n}function r(t){for(var r=1;r<arguments.length;r++){var i=null!=arguments[r]?arguments[r]:{};r%2?n(Object(i),!0).forEach(function(n){e(t,n,i[n])}):Object.getOwnPropertyDescriptors?Object.defineProperties(t,Object.getOwnPropertyDescriptors(i)):n(Object(i)).forEach(function(e){Object.defineProperty(t,e,Object.getOwnPropertyDescriptor(i,e))})}return t}const i={Shafi:"shafi",Hanafi:"hanafi"};const a={MiddleOfTheNight:"middleofthenight",SeventhOfTheNight:"seventhofthenight",TwilightAngle:"twilightangle",recommended:t=>t.latitude>48?a.SeventhOfTheNight:a.MiddleOfTheNight};class s{constructor(t,e){this.latitude=t,this.longitude=e}}const o={Nearest:"nearest",Up:"up",None:"none"};function h(t,e){const n=t.getFullYear(),r=t.getMonth(),i=t.getDate()+e,a=t.getHours(),s=t.getMinutes(),o=t.getSeconds();return new Date(n,r,i,a,s,o)}function u(t,e){return l(t,60*e)}function l(t,e){return new Date(t.getTime()+1e3*e)}function c(t){let e=arguments.length>1&&void 0!==arguments[1]?arguments[1]:o.Nearest;const n=t.getUTCSeconds();let r=n>=30?60-n:-1*n;return e===o.Up?r=60-n:e===o.None&&(r=0),l(t,r)}function d(t){return t%4==0&&(t%100!=0||t%400==0)}function g(t){let e=0;const n=[31,d(t.getFullYear())?29:28,31,30,31,30,31,31,30,31,30,31];for(let r=0;r<t.getMonth();r++)e+=n[r];return e+=t.getDate(),e}function m(t){return t instanceof Date&&!isNaN(t.valueOf())}function f(t){return t*Math.PI/180}function M(t){return 180*t/Math.PI}function p(t,e){return t-e*Math.floor(t/e)}function b(t){return p(t,360)}const w={General:"general",Ahmer:"ahmer",Abyad:"abyad"},A={meanSolarLongitude(t){const e=t;return b(280.4664567+36000.76983*e+3032e-7*Math.pow(e,2))},meanLunarLongitude:t=>b(218.3165+481267.8813*t),ascendingLunarNodeLongitude(t){const e=t;return b(125.04452-1934.136261*e+.0020708*Math.pow(e,2)+Math.pow(e,3)/45e4)},meanSolarAnomaly(t){const e=t;return b(357.52911+35999.05029*e-1537e-7*Math.pow(e,2))},solarEquationOfTheCenter(t,e){const n=t,r=f(e);return(1.914602-.004817*n-14e-6*Math.pow(n,2))*Math.sin(r)+(.019993-101e-6*n)*Math.sin(2*r)+289e-6*Math.sin(3*r)},apparentSolarLongitude(t,e){const n=t,r=125.04-1934.136*n;return b(e+A.solarEquationOfTheCenter(n,A.meanSolarAnomaly(n))-.00569-.00478*Math.sin(f(r)))},meanObliquityOfTheEcliptic(t){const e=t;return 23.439291-.013004167*e-1.639e-7*Math.pow(e,2)+5.036e-7*Math.pow(e,3)},apparentObliquityOfTheEcliptic(t,e){const n=125.04-1934.136*t;return e+.00256*Math.cos(f(n))},meanSiderealTime(t){const e=t;return b(280.46061837+360.98564736629*(36525*e+2451545-2451545)+387933e-9*Math.pow(e,2)-Math.pow(e,3)/3871e4)},nutationInLongitude(t,e,n,r){const i=e,a=n,s=r;return-17.2/3600*Math.sin(f(s))-1.32/3600*Math.sin(2*f(i))-.23/3600*Math.sin(2*f(a))+.21/3600*Math.sin(2*f(s))},nutationInObliquity(t,e,n,r){const i=e,a=n,s=r;return 9.2/3600*Math.cos(f(s))+.57/3600*Math.cos(2*f(i))+.1/3600*Math.cos(2*f(a))-.09/3600*Math.cos(2*f(s))},altitudeOfCelestialBody(t,e,n){const r=t,i=e,a=n,s=Math.sin(f(r))*Math.sin(f(i)),o=Math.cos(f(r))*Math.cos(f(i))*Math.cos(f(a));return M(Math.asin(s+o))},approximateTransit(t,e,n){const r=t,i=p((n+-1*r-e)/360,1),a=p((12-r/15)/24,1);return i-a>.5?i-1:a-i>.5?i+1:i},correctedTransit(t,e,n,r,i,a){const s=t,o=r,h=i,u=a,l=-1*e,c=b(n+360.985647*s),d=b(A.interpolateAngles(o,h,u,s));var g;return 24*(s+((g=c-l-d)>=-180&&g<=180?g:g-360*Math.round(g/360))/-360)},correctedHourAngle(t,e,n,r,i,a,s,o,h,u,l){const c=t,d=e,g=i,m=a,p=s,w=o,j=h,T=u,S=l,v=-1*n.longitude,y=Math.sin(f(d))-Math.sin(f(n.latitude))*Math.sin(f(j)),D=Math.cos(f(n.latitude))*Math.cos(f(j)),O=M(Math.acos(y/D)),N=r?c+O/360:c-O/360,P=b(g+360.985647*N),C=b(A.interpolateAngles(m,p,w,N)),L=A.interpolate(j,T,S,N),F=P-v-C;return 24*(N+(A.altitudeOfCelestialBody(n.latitude,L,F)-d)/(360*Math.cos(f(L))*Math.cos(f(n.latitude))*Math.sin(f(F))))},interpolate(t,e,n,r){const i=t-e,a=n-t;return t+r/2*(i+a+r*(a-i))},interpolateAngles(t,e,n,r){const i=b(t-e),a=b(n-t);return t+r/2*(i+a+r*(a-i))},julianDay(t,e,n){let r=arguments.length>3&&void 0!==arguments[3]?arguments[3]:0;const i=Math.trunc,a=i(e>2?t:t-1),s=i(e>2?e:e+12),o=n+r/24,h=i(a/100),u=i(2-h+i(h/4));return i(365.25*(a+4716))+i(30.6001*(s+1))+o+u-1524.5},julianCentury:t=>(t-2451545)/36525,seasonAdjustedMorningTwilight(t,e,n,r){const i=75+28.65/55*Math.abs(t),a=75+19.44/55*Math.abs(t),s=75+32.74/55*Math.abs(t),o=75+48.1/55*Math.abs(t),h=function(){const r=A.daysSinceSolstice(e,n,t);return r<91?i+(a-i)/91*r:r<137?a+(s-a)/46*(r-91):r<183?s+(o-s)/46*(r-137):r<229?o+(s-o)/46*(r-183):r<275?s+(a-s)/46*(r-229):a+(i-a)/91*(r-275)}();return l(r,Math.round(-60*h))},seasonAdjustedEveningTwilight(t,e,n,r,i){let a,s,o,h;i===w.Ahmer?(a=62+17.4/55*Math.abs(t),s=62-7.16/55*Math.abs(t),o=62+5.12/55*Math.abs(t),h=62+19.44/55*Math.abs(t)):i===w.Abyad?(a=75+25.6/55*Math.abs(t),s=75+7.16/55*Math.abs(t),o=75+36.84/55*Math.abs(t),h=75+1.488*Math.abs(t)):(a=75+25.6/55*Math.abs(t),s=75+2.05/55*Math.abs(t),o=75-9.21/55*Math.abs(t),h=75+6.14/55*Math.abs(t));const u=function(){const r=A.daysSinceSolstice(e,n,t);return r<91?a+(s-a)/91*r:r<137?s+(o-s)/46*(r-91):r<183?o+(h-o)/46*(r-137):r<229?h+(o-h)/46*(r-183):r<275?o+(s-o)/46*(r-229):s+(a-s)/91*(r-275)}();return l(r,Math.round(60*u))},daysSinceSolstice(t,e,n){let r;const i=d(e)?173:172,a=d(e)?366:365;return n>=0?(r=t+10,r>=a&&(r-=a)):(r=t-i,r<0&&(r+=a)),r}};class j{constructor(t){const e=A.julianCentury(t),n=A.meanSolarLongitude(e),r=A.meanLunarLongitude(e),i=A.ascendingLunarNodeLongitude(e),a=f(A.apparentSolarLongitude(e,n)),s=A.meanSiderealTime(e),o=A.nutationInLongitude(e,n,r,i),h=A.nutationInObliquity(e,n,r,i),u=A.meanObliquityOfTheEcliptic(e),l=f(A.apparentObliquityOfTheEcliptic(e,u));this.declination=M(Math.asin(Math.sin(l)*Math.sin(a))),this.rightAscension=b(M(Math.atan2(Math.cos(l)*Math.sin(a),Math.cos(a)))),this.apparentSiderealTime=s+3600*o*Math.cos(f(u+h))/3600}}class T{constructor(t,e){const n=A.julianDay(t.getFullYear(),t.getMonth()+1,t.getDate(),0);this.observer=e,this.solar=new j(n),this.prevSolar=new j(n-1),this.nextSolar=new j(n+1);const r=A.approximateTransit(e.longitude,this.solar.apparentSiderealTime,this.solar.rightAscension),i=-50/60;this.approxTransit=r,this.transit=A.correctedTransit(r,e.longitude,this.solar.apparentSiderealTime,this.solar.rightAscension,this.prevSolar.rightAscension,this.nextSolar.rightAscension),this.sunrise=A.correctedHourAngle(r,i,e,!1,this.solar.apparentSiderealTime,this.solar.rightAscension,this.prevSolar.rightAscension,this.nextSolar.rightAscension,this.solar.declination,this.prevSolar.declination,this.nextSolar.declination),this.sunset=A.correctedHourAngle(r,i,e,!0,this.solar.apparentSiderealTime,this.solar.rightAscension,this.prevSolar.rightAscension,this.nextSolar.rightAscension,this.solar.declination,this.prevSolar.declination,this.nextSolar.declination)}hourAngle(t,e){return A.correctedHourAngle(this.approxTransit,t,this.observer,e,this.solar.apparentSiderealTime,this.solar.rightAscension,this.prevSolar.rightAscension,this.nextSolar.rightAscension,this.solar.declination,this.prevSolar.declination,this.nextSolar.declination)}afternoon(t){const e=Math.abs(this.observer.latitude-this.solar.declination),n=t+Math.tan(f(e)),r=M(Math.atan(1/n));return this.hourAngle(r,!0)}}const S={AqrabBalad:"AqrabBalad",AqrabYaum:"AqrabYaum",Unresolved:"Unresolved"},v=t=>!isNaN(t.sunrise)&&!isNaN(t.sunset),y=function(t,e){let n=arguments.length>2&&void 0!==arguments[2]?arguments[2]:1,r=arguments.length>3&&void 0!==arguments[3]?arguments[3]:1;if(n>Math.ceil(182.5))return null;const i=new Date(e.getTime());i.setDate(i.getDate()+r*n);const a=h(i,1),s=new T(i,t),o=new T(a,t);return v(s)&&v(o)?{date:e,tomorrow:a,coordinates:t,solarTime:s,tomorrowSolarTime:o}:y(t,e,n+(r>0?0:1),-r)},D=(t,e,n)=>{const i=new T(e,r(r({},t),{},{latitude:n})),a=h(e,1),o=new T(a,r(r({},t),{},{latitude:n}));return v(i)&&v(o)?{date:e,tomorrow:a,coordinates:new s(n,t.longitude),solarTime:i,tomorrowSolarTime:o}:Math.abs(n)>=65?D(t,e,n-.5*Math.sign(n)):null};class O{constructor(t){let n=arguments.length>1&&void 0!==arguments[1]?arguments[1]:0,r=arguments.length>2&&void 0!==arguments[2]?arguments[2]:0,s=arguments.length>3&&void 0!==arguments[3]?arguments[3]:0,h=arguments.length>4&&void 0!==arguments[4]?arguments[4]:0;e(this,"madhab",i.Shafi),e(this,"highLatitudeRule",a.MiddleOfTheNight),e(this,"adjustments",{fajr:0,sunrise:0,dhuhr:0,asr:0,maghrib:0,isha:0}),e(this,"methodAdjustments",{fajr:0,sunrise:0,dhuhr:0,asr:0,maghrib:0,isha:0}),e(this,"polarCircleResolution",S.Unresolved),e(this,"rounding",o.Nearest),e(this,"shafaq",w.General),this.method=t,this.fajrAngle=n,this.ishaAngle=r,this.ishaInterval=s,this.maghribAngle=h,null===this.method&&(this.method="Other")}nightPortions(){switch(this.highLatitudeRule){case a.MiddleOfTheNight:return{fajr:.5,isha:.5};case a.SeventhOfTheNight:return{fajr:1/7,isha:1/7};case a.TwilightAngle:return{fajr:this.fajrAngle/60,isha:this.ishaAngle/60};default:throw"Invalid high latitude rule found when attempting to compute night portions: ".concat(this.highLatitudeRule)}}}const N={MuslimWorldLeague(){const t=new O("MuslimWorldLeague",18,17);return t.methodAdjustments.dhuhr=1,t},Egyptian(){const t=new O("Egyptian",19.5,17.5);return t.methodAdjustments.dhuhr=1,t},Karachi(){const t=new O("Karachi",18,18);return t.methodAdjustments.dhuhr=1,t},UmmAlQura:()=>new O("UmmAlQura",18.5,0,90),Dubai(){const t=new O("Dubai",18.2,18.2);return t.methodAdjustments=r(r({},t.methodAdjustments),{},{sunrise:-3,dhuhr:3,asr:3,maghrib:3}),t},MoonsightingCommittee(){const t=new O("MoonsightingCommittee",18,18);return t.methodAdjustments=r(r({},t.methodAdjustments),{},{dhuhr:5,maghrib:3}),t},NorthAmerica(){const t=new O("NorthAmerica",15,15);return t.methodAdjustments.dhuhr=1,t},Kuwait:()=>new O("Kuwait",18,17.5),Qatar:()=>new O("Qatar",18,0,90),Singapore(){const t=new O("Singapore",20,18);return t.methodAdjustments.dhuhr=1,t.rounding=o.Up,t},Tehran:()=>new O("Tehran",17.7,14,0,4.5),Turkey(){const t=new O("Turkey",18,17);return t.methodAdjustments=r(r({},t.methodAdjustments),{},{sunrise:-7,dhuhr:5,asr:4,maghrib:7}),t},Other:()=>new O("Other",0,0)},P={Fajr:"fajr",Sunrise:"sunrise",Dhuhr:"dhuhr",Asr:"asr",Maghrib:"maghrib",Isha:"isha",None:"none"};class C{constructor(t){return this.hours=Math.floor(t),this.minutes=Math.floor(60*(t-this.hours)),this.seconds=Math.floor(60*(t-(this.hours+this.minutes/60))*60),this}utcDate(t,e,n){return new Date(Date.UTC(t,e,n,this.hours,this.minutes,this.seconds))}}class L{constructor(t,e,n){this.coordinates=t,this.date=e,this.calculationParameters=n;let r,a,s,o,d,f,M,p,b=new T(e,t);s=new C(b.transit).utcDate(e.getFullYear(),e.getMonth(),e.getDate()),a=new C(b.sunrise).utcDate(e.getFullYear(),e.getMonth(),e.getDate()),d=new C(b.sunset).utcDate(e.getFullYear(),e.getMonth(),e.getDate());const w=h(e,1);let j=new T(w,t);const v=n.polarCircleResolution;if((!m(a)||!m(d)||isNaN(j.sunrise))&&v!==S.Unresolved){const n=((t,e,n)=>{const r={date:e,tomorrow:h(e,1),coordinates:n,solarTime:new T(e,n),tomorrowSolarTime:new T(h(e,1),n)};switch(t){case S.AqrabYaum:return y(n,e)||r;case S.AqrabBalad:{const t=n.latitude;return D(n,e,t-.5*Math.sign(t))||r}default:return r}})(v,e,t);b=n.solarTime,j=n.tomorrowSolarTime;const r=[e.getFullYear(),e.getMonth(),e.getDate()];s=new C(b.transit).utcDate(...r),a=new C(b.sunrise).utcDate(...r),d=new C(b.sunset).utcDate(...r)}o=new C(b.afternoon(function(t){switch(t){case i.Shafi:return 1;case i.Hanafi:return 2;default:throw"Invalid Madhab"}}(n.madhab))).utcDate(e.getFullYear(),e.getMonth(),e.getDate());const O=new C(j.sunrise).utcDate(w.getFullYear(),w.getMonth(),w.getDate()),N=(Number(O)-Number(d))/1e3;r=new C(b.hourAngle(-1*n.fajrAngle,!1)).utcDate(e.getFullYear(),e.getMonth(),e.getDate()),"MoonsightingCommittee"===n.method&&t.latitude>=55&&(p=N/7,r=l(a,-p));const P=function(){if("MoonsightingCommittee"===n.method)return A.seasonAdjustedMorningTwilight(t.latitude,g(e),e.getFullYear(),a);{const t=n.nightPortions().fajr;return p=t*N,l(a,-p)}}();if((isNaN(r.getTime())||P>r)&&(r=P),n.ishaInterval>0)M=u(d,n.ishaInterval);else{M=new C(b.hourAngle(-1*n.ishaAngle,!0)).utcDate(e.getFullYear(),e.getMonth(),e.getDate()),"MoonsightingCommittee"===n.method&&t.latitude>=55&&(p=N/7,M=l(d,p));const r=function(){if("MoonsightingCommittee"===n.method)return A.seasonAdjustedEveningTwilight(t.latitude,g(e),e.getFullYear(),d,n.shafaq);{const t=n.nightPortions().isha;return p=t*N,l(d,p)}}();(isNaN(M.getTime())||r<M)&&(M=r)}if(f=d,n.maghribAngle){const t=new C(b.hourAngle(-1*n.maghribAngle,!0)).utcDate(e.getFullYear(),e.getMonth(),e.getDate());d<t&&M>t&&(f=t)}const L=(n.adjustments.fajr||0)+(n.methodAdjustments.fajr||0),F=(n.adjustments.sunrise||0)+(n.methodAdjustments.sunrise||0),q=(n.adjustments.dhuhr||0)+(n.methodAdjustments.dhuhr||0),Y=(n.adjustments.asr||0)+(n.methodAdjustments.asr||0),x=(n.adjustments.maghrib||0)+(n.methodAdjustments.maghrib||0),I=(n.adjustments.isha||0)+(n.methodAdjustments.isha||0);this.fajr=c(u(r,L),n.rounding),this.sunrise=c(u(a,F),n.rounding),this.dhuhr=c(u(s,q),n.rounding),this.asr=c(u(o,Y),n.rounding),this.sunset=c(d,n.rounding),this.maghrib=c(u(f,x),n.rounding),this.isha=c(u(M,I),n.rounding)}timeForPrayer(t){return t===P.Fajr?this.fajr:t===P.Sunrise?this.sunrise:t===P.Dhuhr?this.dhuhr:t===P.Asr?this.asr:t===P.Maghrib?this.maghrib:t===P.Isha?this.isha:null}currentPrayer(){let t=arguments.length>0&&void 0!==arguments[0]?arguments[0]:new Date;return t>=this.isha?P.Isha:t>=this.maghrib?P.Maghrib:t>=this.asr?P.Asr:t>=this.dhuhr?P.Dhuhr:t>=this.sunrise?P.Sunrise:t>=this.fajr?P.Fajr:P.None}nextPrayer(){let t=arguments.length>0&&void 0!==arguments[0]?arguments[0]:new Date;return t>=this.isha?P.None:t>=this.maghrib?P.Isha:t>=this.asr?P.Maghrib:t>=this.dhuhr?P.Asr:t>=this.sunrise?P.Dhuhr:t>=this.fajr?P.Sunrise:P.Fajr}}t.CalculationMethod=N,t.CalculationParameters=O,t.Coordinates=s,t.HighLatitudeRule=a,t.Madhab=i,t.PolarCircleResolution=S,t.Prayer=P,t.PrayerTimes=L,t.Qibla=function(t){const e=new s(21.4225241,39.8261818),n=Math.sin(f(e.longitude)-f(t.longitude)),r=Math.cos(f(t.latitude))*Math.tan(f(e.latitude)),i=Math.sin(f(t.latitude))*Math.cos(f(e.longitude)-f(t.longitude));return b(M(Math.atan2(n,r-i)))},t.Rounding=o,t.Shafaq=w,t.SunnahTimes=class{constructor(t){const e=h(t.date,1),n=(new L(t.coordinates,e,t.calculationParameters).fajr.getTime()-t.maghrib.getTime())/1e3;this.middleOfTheNight=c(l(t.maghrib,n/2)),this.lastThirdOfTheNight=c(l(t.maghrib,n*(2/3)))}}});
 
-/* ---------- helpers ---------- */
+
+</script>
+<script>
+'use strict';
+/* ================= أدوات ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const DAY=864e5;
-/* تجريبي: يمكن تثبيت الوقت بالرابط ?t=2026-11-17T01:30:00+03:00 لاختبار حدود اليوم */
+const DAY=864e5,HR=36e5;
+/* للاختبار فقط: ?t=2026-11-17T01:30:00+03:00 يثبّت الوقت */
 const _fx=(()=>{try{const t=new URLSearchParams(location.search).get('t');return t?Date.parse(t):null}catch(e){return null}})();
 const _t0=Date.now();
 const now=()=>_fx!=null?_fx+(Date.now()-_t0):Date.now();
-/* اليوم يبدأ عند الخامسة فجرًا بتوقيت الرياض (UTC+3)، أي 02:00 بالتوقيت العالمي */
-const dayKey=ms=>new Date(ms-2*36e5).toISOString().slice(0,10);
 const addDays=(k,n)=>new Date(Date.parse(k+'T00:00:00Z')+n*DAY).toISOString().slice(0,10);
 const dow=k=>new Date(k+'T00:00:00Z').getUTCDay();
-const weekStart=k=>addDays(k,-((dow(k)+1)%7)); /* الأسبوع يبدأ يوم السبت */
 const diffDays=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/DAY);
 const fmtDay=(k,o)=>new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'UTC',...o}).format(new Date(k+'T00:00:00Z'));
+const fmtTime=ms=>new Intl.DateTimeFormat('ar-SA-u-nu-latn',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit',hour12:true}).format(new Date(ms));
 const hrs=h=>h==1?'ساعة':h==2?'ساعتان':h<=10?h+' ساعات':h+' ساعة';
 const mns=m=>m==1?'دقيقة':m==2?'دقيقتان':m<=10?m+' دقائق':m+' دقيقة';
-const fmtMin=m=>{if(m<=0)return '0 دقيقة';const h=Math.floor(m/60),r=m%60,a=[];if(h)a.push(hrs(h));if(r)a.push(mns(r));return a.join(' و ')};
+const fmtMin=m=>{m=Math.round(m);if(m<=0)return '0 دقيقة';const h=Math.floor(m/60),r=m%60,a=[];if(h)a.push(hrs(h));if(r)a.push(mns(r));return a.join(' و ')};
 const dys=n=>n==1?'يوم':n==2?'يومان':n<=10?n+' أيام':n+' يومًا';
 const LV=['الأول','الثاني','الثالث'],ST=['الأولى','الثانية','الثالثة'];
+const DOW_AR=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const DOW_SH=['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
 const stageName=(l,s)=>`المستوى ${LV[l-1]}، المرحلة ${ST[s-1]}`;
 const digits=s=>String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');
-function hash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0)/4294967296}
+function hash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296}
 
-/* ---------- بيانات تجريبية ---------- */
+/* ================= الوقت: اليوم ينتهي بعد ساعتين من أذان الفجر في الدمام ================= */
+const COORD=new adhan.Coordinates(26.4207,50.0888);
+const PARAMS=adhan.CalculationMethod.UmmAlQura();
+const GRACE=2*HR;
+const _fj={};
+const civil=ms=>new Date(ms+3*HR).toISOString().slice(0,10); /* التاريخ المدني بتوقيت الرياض */
+function fajr(k){
+  if(_fj[k]==null){const [y,m,d]=k.split('-').map(Number);_fj[k]=new adhan.PrayerTimes(COORD,new Date(y,m-1,d),PARAMS).fajr.getTime()}
+  return _fj[k];
+}
+const cutoff=k=>fajr(k)+GRACE;                 /* بداية يوم k */
+const dayEnd=k=>cutoff(addDays(k,1));          /* نهاية يوم k */
+function dayKey(ms){const c=civil(ms);return ms<cutoff(c)?addDays(c,-1):c}
+const weekStart=k=>addDays(k,-dow(k));         /* الأسبوع يبدأ الأحد */
+
+/* ================= بيانات تجريبية ================= */
 const NAMES=['صالح','عبدالله','فهد','سلطان','تركي','ماجد','خالد','نايف','بندر','محمد','يوسف','عمر'];
 const GOALS=[60,90,60,120,45,60,90,60,30,120,60,90];
-const PACE=[5,7,9,4,12,6,8,10,15,5,7,9];
+const PACE=[10,14,18,8,24,12,16,20,30,10,14,18];
 const REL=[.8,.7,.6,.85,.45,.75,.65,.55,.35,.8,.7,.6];
 const EX=['مرض خفيف','ظرف عائلي طارئ','اختبار في مادة أخرى','سفر','انقطاع الكهرباء والإنترنت','مناوبة عمل إضافية'];
 const SEED=NAMES.map((n,i)=>({id:'s'+(i+1),name:n,code:String(100000+Math.floor(hash('c'+i)*899999)),goal:GOALS[i],pace:PACE[i],rel:REL[i]}));
 const MENTOR_CODE='900900';
+const WIN=60; /* أيام السجل التجريبي */
 function seedRec(st,k){
   const today=dayKey(now()),n=diffDays(today,k);
-  if(n<0||n>27)return null;
+  if(n<0||n>WIN-1||isRest(k))return null;
   const u=hash(st.id+'o'+k);
   const kind=u<st.rel?'ok':u<st.rel+(1-st.rel)*.55?'bad':'miss';
   if(kind==='miss')return null;
   if(n===0&&hash(st.id+'t'+k)>.55)return null;
-  const idx=Math.max(0,Math.min(8,Math.floor((27-n)/st.pace)));
+  const idx=Math.max(0,Math.min(8,Math.floor((WIN-1-n)/st.pace)));
   const l=Math.floor(idx/3)+1,s=idx%3+1,g=st.goal;
-  if(kind==='ok')return{level:l,stage:s,minutes:g+Math.floor(hash(st.id+'m'+k)*5)*10,goal:g,excuseType:null,excuse:''};
+  if(kind==='ok')return{level:l,stage:s,minutes:g+Math.floor(hash(st.id+'m'+k)*6)*10,goal:g,excuseType:null,excuse:''};
   const m=Math.floor(hash(st.id+'m'+k)*(g/10))*5,ex=hash(st.id+'e'+k)<.5;
   return{level:l,stage:s,minutes:m,goal:g,excuseType:ex?'excuse':'none',excuse:ex?EX[Math.floor(hash(st.id+'x'+k)*EX.length)]:''};
 }
 
-/* ---------- الحالة المحفوظة (في متصفحك فقط) ---------- */
-const LS='binaa-demo-v1';
+/* ================= الحالة المحفوظة (في متصفحك فقط) ================= */
+const LS='binaa-demo-v2';
 let S=(()=>{try{return JSON.parse(localStorage.getItem(LS))}catch(e){return null}})()||{};
-S.ov=S.ov||{};S.goals=S.goals||{};S.codes=S.codes||{};S.extra=S.extra||[];S.session=S.session||null;
-const persist=()=>{try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
-const students=()=>[...SEED,...S.extra].map(s=>({...s,goal:S.goals[s.id]??s.goal,code:S.codes[s.id]??s.code}));
-const stu=id=>students().find(s=>s.id===id);
-const since=s=>s.since||addDays(dayKey(now()),-27);
+S.ov=S.ov||{};S.goals=S.goals||{};S.goalAt=S.goalAt||{};S.codes=S.codes||{};S.extra=S.extra||[];S.arch=S.arch||{};S.del=S.del||{};S.session=S.session||null;
+S.cfg=S.cfg||{};S.cfg.minGoal=S.cfg.minGoal||30;S.cfg.rest=S.cfg.rest||[{from:'0000-00-00',dow:6}];S.cfg.extra=S.cfg.extra||[];
+let _all=null;
+const persist=()=>{_all=null;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
+const all=()=>_all||(_all=[...SEED,...S.extra].filter(s=>!S.del[s.id]).map(s=>({...s,goal:Math.max(S.goals[s.id]??s.goal,S.cfg.minGoal),code:S.codes[s.id]??s.code,archived:!!S.arch[s.id]})));
+const active=()=>all().filter(s=>!s.archived);
+const stu=id=>all().find(s=>s.id===id);
+const since=s=>s.since||addDays(dayKey(now()),-(WIN-1));
+function isRest(k){let d=6;for(const r of S.cfg.rest){if(r.from<=k)d=r.dow}return dow(k)===d||S.cfg.extra.includes(k)}
 function rec(sid,k){
   const o=S.ov[sid]&&S.ov[sid][k];if(o)return o;
   const st=SEED.find(x=>x.id===sid);return st?seedRec(st,k):null;
 }
 function status(sid,k,today){
   if(k>today)return 'future';
-  const s=stu(sid);if(k<since(s))return 'na';
+  const s=stu(sid);if(!s||k<since(s))return 'na';
+  if(isRest(k))return 'rest';
   const r=rec(sid,k);
   if(r)return r.minutes>=r.goal?'ok':r.excuseType==='excuse'?'ex':'no';
   return k===today?'open':'miss';
 }
-const STAT={ok:{t:'أنجز',g:'✓',c:'ok'},ex:{t:'لم ينجز (بعذر)',g:'ع',c:'ex'},no:{t:'لم ينجز (بلا عذر)',g:'✕',c:'no'},miss:{t:'لم يسجّل',g:'–',c:'miss'},open:{t:'لم يسجّل بعد',g:'…',c:'open'},future:{t:'',g:'',c:'fut'},na:{t:'',g:'',c:'fut'}};
-function streak(sid,today){
-  let k=today,n=0;if(status(sid,k,today)==='open')k=addDays(k,-1);
-  while(status(sid,k,today)==='ok'){n++;k=addDays(k,-1)}
-  return n;
+const STAT={ok:{t:'أنجز',g:'✓',c:'ok'},ex:{t:'لم ينجز (بعذر)',g:'ع',c:'ex'},no:{t:'لم ينجز (بلا عذر)',g:'✕',c:'no'},miss:{t:'لم يسجّل',g:'–',c:'miss'},open:{t:'لم يسجّل بعد',g:'…',c:'open'},rest:{t:'راحة',g:'ر',c:'rest'},future:{t:'',g:'',c:'fut'},na:{t:'',g:'',c:'na'}};
+const REQ=['ok','ex','no','miss'];
+
+/* ================= النقاط والسلسلة ================= */
+const BASE=10,BONUS_MAX=13,TIME_STEP=30,TIME_MAX=8;
+const timePts=m=>Math.min(TIME_MAX,Math.floor(m/TIME_STEP));
+function calc(sid,today){
+  const s=stu(sid);let cur=0,best=0,total=0;const pts={},parts={};
+  for(let k=since(s);k<=today;k=addDays(k,1)){
+    const st=status(sid,k,today);
+    if(st==='rest'||st==='open'||st==='na')continue;
+    if(st==='ok'){
+      cur++;best=Math.max(best,cur);
+      const r=rec(sid,k),b=Math.min(cur-1,BONUS_MAX),t=timePts(r.minutes),p=BASE+b+t;
+      pts[k]=p;parts[k]={base:BASE,bonus:b,time:t,day:cur};total+=p;
+    }else{cur=0;pts[k]=0}
+  }
+  return{pts,parts,cur,best,total};
+}
+const sumPts=(c,lo,hi)=>{let p=0;for(const k in c.pts)if(k>=lo&&k<=hi)p+=c.pts[k];return p};
+const periodLo=(p,today)=>p==='week'?weekStart(today):today.slice(0,7)+'-01';
+function board(p,today){
+  const lo=periodLo(p,today);
+  const rows=active().map(s=>{const c=calc(s.id,today);return{s,p:sumPts(c,lo,today),cur:c.cur}});
+  rows.sort((a,b)=>b.p-a.p||b.cur-a.cur||a.s.name.localeCompare(b.s.name,'ar'));
+  rows.forEach((r,i)=>r.rank=i+1);
+  return rows;
 }
 function curPos(sid,today){
-  for(let i=0;i<=28;i++){const r=rec(sid,addDays(today,-i));if(r)return{l:r.level,s:r.stage}}
+  for(let i=0;i<=WIN;i++){const r=rec(sid,addDays(today,-i));if(r)return{l:r.level,s:r.stage}}
   return{l:1,s:1};
 }
 function building(l,s,size){
@@ -276,15 +374,22 @@ function building(l,s,size){
   for(let lv=3;lv>=1;lv--){h+='<div class="fl">';for(let st=1;st<=3;st++){const i=(lv-1)*3+st-1;h+=`<i class="${i<pos?'d':i===pos?'c':''}"></i>`}h+='</div>'}
   return `<div class="bld ${size||''}" role="img" aria-label="${stageName(l,s)}">${h}</div>`;
 }
-function countdown(){
-  const t=now(),k=dayKey(t),end=Date.parse(addDays(k,1)+'T02:00:00Z');
-  return 'يُغلق التسجيل عند الخامسة فجرًا، ويتبقى '+fmtMin(Math.max(0,Math.floor((end-t)/6e4)));
+function missRun(sid,today){ /* أيام متتالية بلا إنجاز من آخر يوم مغلق */
+  let n=0;
+  for(let k=today,i=0;i<WIN;i++,k=addDays(k,-1)){
+    const st=status(sid,k,today);
+    if(st==='rest'||st==='open'||st==='future')continue;
+    if(st==='ok'||st==='na')break;
+    n++;
+  }
+  return n;
 }
 
-/* ---------- العرض ---------- */
-const V={tab:'today',wk:0,editing:false};
-const toast=m=>{const t=$('#toast');t.firstElementChild.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),2200)};
+/* ================= العرض ================= */
+const V={tab:'today',editing:false,lb:'week',sort:'attn',cdel:null,d:{sid:null,preset:30,from:'',to:''}};
+const toast=m=>{const t=$('#toast');t.firstElementChild.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),2600)};
 const openModal=h=>{$('#dbody').innerHTML=h;const d=$('#dlg');if(!d.open)d.showModal()};
+const legend=()=>['ok','ex','no','miss','rest'].map(x=>`<span class="chip ${x}">${STAT[x].g} ${STAT[x].t}</span>`).join('');
 
 function renderLogin(msg){
   let b='';
@@ -310,14 +415,19 @@ function renderLogin(msg){
 function login(raw){
   const c=digits(raw);
   if(c===MENTOR_CODE){S.session={role:'mentor'}}
-  else{const s=students().find(x=>x.code===c);if(!c||!s)return renderLogin('الرمز غير صحيح. تأكد من الأرقام أو اطلب رمزًا جديدًا من المشرف.');S.session={role:'student',id:s.id}}
-  persist();V.tab=S.session.role==='mentor'?'board':'today';renderApp();
+  else{
+    const s=all().find(x=>x.code===c);
+    if(!c||!s)return renderLogin('الرمز غير صحيح. تأكد من الأرقام أو اطلب رمزًا جديدًا من المشرف.');
+    if(s.archived)return renderLogin('هذا الحساب مؤرشف. تواصل مع المشرف.');
+    S.session={role:'student',id:s.id};
+  }
+  persist();V.tab=S.session.role==='mentor'?'home':'today';renderApp();
 }
 function renderApp(){
   const me=S.session;if(!me)return renderLogin();
-  if(me.role==='student'&&!stu(me.id)){S.session=null;persist();return renderLogin()}
+  if(me.role==='student'){const s=stu(me.id);if(!s||s.archived){S.session=null;persist();return renderLogin()}}
   const isM=me.role==='mentor';
-  const tabs=isM?[['board','اللوحة'],['week','الأسبوع'],['follow','المتابعة']]:[['today','اليوم'],['board','اللوحة'],['week','الأسبوع']];
+  const tabs=isM?[['home','نظرة سريعة'],['stu','متابعة طالب'],['mgr','الإدارة']]:[['today','اليوم'],['lb','الأوائل'],['me','سجلي']];
   if(!tabs.some(t=>t[0]===V.tab))V.tab=tabs[0][0];
   $('#app').innerHTML=`<header class="top"><div class="bar wrap"><span class="logo"><i></i>بناء</span><span class="muted">${isM?'المشرف':esc(stu(me.id).name)}</span><button class="lnk" data-act="out">خروج</button></div></header>
   <nav class="tabs" aria-label="الأقسام">${tabs.map(t=>`<button data-act="tab" data-tab="${t[0]}" ${t[0]===V.tab?'aria-current="page"':''}>${t[1]}</button>`).join('')}</nav>
@@ -325,37 +435,59 @@ function renderApp(){
   renderView();
 }
 function renderView(){
-  const f={today:viewToday,board:viewBoard,week:viewWeek,follow:viewFollow}[V.tab];
+  const f={today:viewToday,lb:viewLB,me:viewMe,home:viewHome,stu:viewStu,mgr:viewMgr}[V.tab];
   $('#view').innerHTML=f();
   if(V.tab==='today')syncForm();
 }
 
-/* اليوم */
+/* ---------- الطالب: اليوم ---------- */
+function countdownText(today){
+  const end=dayEnd(today),m=Math.max(0,Math.floor((end-now())/6e4));
+  return `ينتهي تسجيل هذا اليوم عند ${fmtTime(end)}، بعد ساعتين من أذان الفجر، ويتبقى ${fmtMin(m)}`;
+}
 function viewToday(){
-  const sid=S.session.id,s=stu(sid),today=dayKey(now()),r=rec(sid,today),pos=curPos(sid,today);
+  const sid=S.session.id,s=stu(sid),t=now(),today=dayKey(t),c=civil(t);
+  const inGrace=today!==c,rest=isRest(today),r=rec(sid,today),pos=curPos(sid,today),cc=calc(sid,today);
+  const wk=sumPts(cc,weekStart(today),today),mo=sumPts(cc,today.slice(0,7)+'-01',today);
   let body;
-  if(r&&!V.editing){
-    const st=status(sid,today,today),o=STAT[st];
-    body=`<div class="card sumcard"><h3>سجّلت اليوم</h3><p><span class="chip ${o.c}">${o.t}</span></p>
-      <dl><dt>الوقت</dt><dd>${fmtMin(r.minutes)} من ${fmtMin(r.goal)}</dd><dt>موضعك</dt><dd>${stageName(r.level,r.stage)}</dd>
-      ${r.excuseType?`<dt>السبب</dt><dd>${r.excuseType==='excuse'?esc(r.excuse):'بدون عذر'}</dd>`:''}</dl>
-      <div><button class="btn sec" data-act="edit">تعديل التسجيل</button></div></div>`;
+  if(rest){
+    body=`<div class="card rest-card"><h3>اليوم راحة</h3><p class="muted">لا يوجد تسجيل اليوم، ولن يؤثر على سلسلتك. وإن أردت أن تذاكر فهو بينك وبين نفسك.</p></div>`;
   }else{
-    const p=r?{mode:r.minutes>=r.goal?'done':'not',level:r.level,stage:r.stage,h:Math.floor(r.minutes/60),m:r.minutes%60,ex:r.excuseType,txt:r.excuse}
-             :{mode:'done',level:pos.l,stage:pos.s,h:Math.floor(s.goal/60),m:s.goal%60,ex:null,txt:''};
-    body=formHTML(p);
+    const goalCard=`<div class="card goal"><div><span class="muted sm">إنجازي اليومي</span><strong>${fmtMin(s.goal)}</strong><span class="muted sm">هذا هو الحد الأدنى، ويمكنك أن تزيد عليه.</span></div><button class="btn sec" data-act="goal">تعديل</button></div>`;
+    let form;
+    if(r&&!V.editing){
+      const st=status(sid,today,today),o=STAT[st];
+      form=`<div class="card sumcard"><h3>سجّلت اليوم</h3><p><span class="chip ${o.c}">${o.t}</span></p>
+        <dl><dt>الوقت</dt><dd>${fmtMin(r.minutes)} من ${fmtMin(r.goal)}</dd><dt>موضعك</dt><dd>${stageName(r.level,r.stage)}</dd>
+        ${r.excuseType?`<dt>السبب</dt><dd>${r.excuseType==='excuse'?esc(r.excuse):'بدون عذر'}</dd>`:''}</dl>
+        <div><button class="btn sec" data-act="edit">تعديل التسجيل</button></div></div>`;
+    }else{
+      const p=r?{mode:r.minutes>=r.goal?'done':'not',level:r.level,stage:r.stage,h:Math.floor(r.minutes/60),m:r.minutes%60,ex:r.excuseType,txt:r.excuse}
+               :{mode:'done',level:pos.l,stage:pos.s,h:Math.floor(s.goal/60),m:s.goal%60,ex:null,txt:''};
+      form=formHTML(p);
+    }
+    body=goalCard+form;
+  }
+  let nextTxt='';
+  if(!rest){
+    const st=status(sid,today,today);
+    if(st==='open')nextTxt=`إنجاز اليوم يمنحك ${BASE+Math.min(cc.cur,BONUS_MAX)} نقطة، وتُضاف إليها نقطة لكل نصف ساعة تسجّلها (حتى ${TIME_MAX} نقاط).`;
+    else if(st==='ok')nextTxt=`نقاط اليوم: ${cc.pts[today]}`;
+    else nextTxt='لم تحصل على نقاط اليوم، وبدأت السلسلة من جديد.';
   }
   return `<div class="stack"><div><h2>السلام عليكم يا ${esc(s.name)}</h2>
-    <p class="muted">${fmtDay(today,{weekday:'long',day:'numeric',month:'long'})}</p>
-    <p class="muted sm" id="cd">${countdown()}</p></div>
-    <div class="card goal"><div><span class="muted sm">إنجازي اليومي</span><strong>${fmtMin(s.goal)}</strong><span class="muted sm">هذا هو الحد الأدنى، ويمكنك أن تزيد عليه.</span></div><button class="btn sec" data-act="goal">تعديل</button></div>
+    <p class="muted">${inGrace?'تسجّل الآن ليوم ':''}${fmtDay(today,{weekday:'long',day:'numeric',month:'long'})}</p>
+    ${rest?'':`<p class="muted sm" id="cd">${countdownText(today)}</p>`}</div>
+    ${inGrace&&!rest?`<div class="banner">هذه المهلة لمن نسي أن يسجّل إنجاز أمس، وتنتهي عند ${fmtTime(cutoff(c))}. دراستك بعد الفجر تُسجّلها بعد انتهاء المهلة ليومك الجديد.</div>`:''}
     ${body}
-    <div class="card" style="display:flex;gap:16px;align-items:center">${building(pos.l,pos.s,'l')}<div><b>${stageName(pos.l,pos.s)}</b><p class="muted sm">سلسلة الإنجاز: ${dys(streak(sid,today))}</p></div></div></div>`;
+    <div class="card stack"><div class="pts"><div><b>${cc.cur}</b><span>أيام السلسلة</span></div><div><b>${wk}</b><span>نقاط الأسبوع</span></div><div><b>${mo}</b><span>نقاط الشهر</span></div></div>
+      ${nextTxt?`<p class="muted sm">${nextTxt}</p>`:''}</div>
+    <div class="card" style="display:flex;gap:16px;align-items:center">${building(pos.l,pos.s,'l')}<div><b>${stageName(pos.l,pos.s)}</b><p class="muted sm">موضعك في الخطة</p></div></div></div>`;
 }
 function formHTML(p){
   const seg=(name,vals,sel,label)=>`<fieldset class="seg"><legend>${label}</legend>${vals.map((v,i)=>`<label><input type="radio" name="${name}" value="${i+1}" ${sel==i+1?'checked':''}><span>${v}</span></label>`).join('')}</fieldset>`;
   return `<form id="cf" class="card" novalidate>
-    <h3>تسجيل إنجاز اليوم</h3>
+    <h3>تسجيل الإنجاز</h3>
     <fieldset class="seg"><legend>هل أنجزت إنجازك اليومي؟</legend>
       <label><input type="radio" name="mode" value="done" ${p.mode==='done'?'checked':''}><span>أنجزت</span></label>
       <label><input type="radio" name="mode" value="not" ${p.mode==='not'?'checked':''}><span>لم أنجز</span></label></fieldset>
@@ -368,7 +500,8 @@ function formHTML(p){
     <fieldset id="why" class="why" hidden><legend>سبب عدم الإنجاز</legend>
       <div class="opts"><label class="opt"><input type="radio" name="ex" value="none" ${p.ex==='none'?'checked':''}><span>بدون عذر</span></label>
       <label class="opt"><input type="radio" name="ex" value="excuse" ${p.ex==='excuse'?'checked':''}><span>لدي عذر</span></label></div>
-      <textarea id="ftxt" name="txt" rows="2" maxlength="200" placeholder="اكتب عذرك" aria-label="العذر" hidden>${esc(p.txt)}</textarea></fieldset>
+      <textarea id="ftxt" name="txt" rows="2" maxlength="200" placeholder="اكتب عذرك" aria-label="العذر" hidden>${esc(p.txt)}</textarea>
+      <p class="muted sm">العذر يصل إلى المشرف، لكنه لا يحفظ السلسلة.</p></fieldset>
     <p class="err" id="fe" role="alert"></p>
     <button class="btn pri" type="submit">تسجيل</button></form>`;
 }
@@ -378,8 +511,8 @@ function syncForm(){
   const g=stu(S.session.id).goal,min=formMinutes(f),ok=min>=g,mode=f.mode.value;
   let v;
   if(ok)v=`<b>سيُحسب إنجازًا.</b> وقتك ${fmtMin(min)} وإنجازك اليومي ${fmtMin(g)}.`;
-  else if(mode==='done')v=`<b>لن يُحسب إنجازًا.</b> وقتك ${fmtMin(min)} أقل من إنجازك اليومي ${fmtMin(g)}. اذكر السبب.`;
-  else v=`<b>لم تنجز اليوم.</b> اذكر السبب.`;
+  else if(mode==='done')v=`<b>لن يُحسب إنجازًا.</b> وقتك ${fmtMin(min)} أقل من إنجازك اليومي ${fmtMin(g)}. اذكر السبب، وستبدأ السلسلة من جديد.`;
+  else v=`<b>لم تنجز اليوم.</b> اذكر السبب، وستبدأ السلسلة من جديد.`;
   const vd=$('#verdict');vd.innerHTML=v;vd.className='verdict '+(ok?'ok':'no');
   $('#why').hidden=ok;
   f.txt.hidden=f.ex.value!=='excuse';
@@ -387,6 +520,7 @@ function syncForm(){
 function submitForm(f){
   const sid=S.session.id,s=stu(sid),k=dayKey(now()),min=formMinutes(f),ok=min>=s.goal;
   const err=m=>{$('#fe').textContent=m;return false};
+  if(isRest(k))return err('اليوم راحة ولا يوجد تسجيل.');
   if(min>16*60)return err('الوقت أكبر من 16 ساعة. راجع الساعات والدقائق.');
   let exT=null,exX='';
   if(!ok){
@@ -396,134 +530,282 @@ function submitForm(f){
   }
   (S.ov[sid]=S.ov[sid]||{})[k]={level:+f.level.value,stage:+f.stage.value,minutes:min,goal:s.goal,excuseType:exT,excuse:exX,ts:now()};
   persist();V.editing=false;renderView();
-  toast(ok?'تم التسجيل: أنجزت اليوم':'تم التسجيل');
+  toast('تم التسجيل');
 }
 
-/* اللوحة */
-function viewBoard(){
-  const today=dayKey(now()),L=students();
-  const c={ok:0,rec:0};
-  const cards=L.map(s=>{
-    const st=status(s.id,today,today),o=STAT[st],p=curPos(s.id,today),r=rec(s.id,today);
-    if(r)c.rec++;if(st==='ok')c.ok++;
-    return `<button class="sc" data-act="stu" data-sid="${s.id}"><div class="hd"><b>${esc(s.name)}</b><span class="chip ${o.c}">${o.t}</span></div>
-      <div class="ft">${building(p.l,p.s)}<div class="muted sm" style="text-align:end">${stageName(p.l,p.s)}<br>${r?fmtMin(r.minutes)+' من '+fmtMin(r.goal):'إنجازه اليومي '+fmtMin(s.goal)}<br>سلسلة: ${dys(streak(s.id,today))}</div></div></button>`;
+/* ---------- الطالب: الأوائل ---------- */
+function viewLB(){
+  const today=dayKey(now()),sid=S.session.id,p=V.lb;
+  const rows=board(p,today),top=rows.filter(r=>r.p>0).slice(0,5),me=rows.find(r=>r.s.id===sid);
+  const lo=periodLo(p,today);
+  const title=p==='week'?'أوائل الأسبوع':'أوائل شهر '+fmtDay(lo,{month:'long'});
+  const list=top.length?`<ol class="lb">${top.map(r=>`<li class="${r.s.id===sid?'me':''}"><span class="rk">${r.rank}</span><div class="nm">${esc(r.s.name)}<small>سلسلة ${dys(r.cur)}</small></div><span class="pt">${r.p}<small>نقطة</small></span></li>`).join('')}</ol>`:'<p class="muted">لا توجد نقاط في هذه الفترة بعد. كن أول من يسجّل إنجازًا.</p>';
+  let mine='';
+  if(me&&!top.some(r=>r.s.id===sid)){
+    mine=me.p>0?`<div class="card"><b>ترتيبك: ${me.rank} من ${rows.length}</b><p class="muted sm">نقاطك ${me.p}، وسلسلتك ${dys(me.cur)}. سجّل كل يوم لتصعد.</p></div>`
+               :`<div class="card"><b>لم تحصل على نقاط في هذه الفترة بعد</b><p class="muted sm">أنجز إنجازك اليومي وسجّله لتبدأ.</p></div>`;
+  }
+  return `<div class="stack"><div><h2>${title}</h2><p class="muted sm">الترتيب بالنقاط، ويعتمد على الالتزام اليومي وليس على مستواك أو مرحلتك.</p></div>
+    <div class="ctl"><button class="btn sec sm" data-act="lb" data-p="week" aria-pressed="${p==='week'}">الأسبوع</button><button class="btn sec sm" data-act="lb" data-p="month" aria-pressed="${p==='month'}">الشهر</button></div>
+    ${list}${mine}${howPoints()}</div>`;
+}
+const howPoints=()=>`<details class="card"><summary>كيف تُحسب النقاط؟</summary>
+  <p>كل يوم إنجاز يعطيك ${BASE} نقاط.</p>
+  <p>مع كل يوم متتالٍ تزيد نقطة إضافية حتى ${BASE+BONUS_MAX} نقطة في اليوم الرابع عشر، ثم تثبت.</p>
+  <p>تُضاف نقطة لكل نصف ساعة تسجّلها، بحد أقصى ${TIME_MAX} نقاط في اليوم.</p>
+  <p>إذا لم تنجز، بعذر أو بدونه، تبدأ السلسلة من جديد. يوم الراحة لا يكسر السلسلة ولا يزيدها.</p></details>`;
+
+/* ---------- الطالب: سجلي ---------- */
+function viewMe(){
+  const sid=S.session.id,today=dayKey(now()),cc=calc(sid,today);
+  const ws=weekStart(today),start=addDays(ws,-28);
+  let cells='';
+  for(let i=0;i<35;i++){
+    const k=addDays(start,i),st=status(sid,k,today);
+    if(k>today||st==='na'){cells+='<span class="e"></span>';continue}
+    const o=STAT[st],lbl=st==='rest'?'راحة':o.g;
+    cells+=`<button class="${o.c} ${k===today?'tdy':''}" data-act="mycell" data-day="${k}" aria-label="${fmtDay(k,{weekday:'long',day:'numeric',month:'long'})}: ${o.t}"><b>${fmtDay(k,{day:'numeric'})}</b><small>${lbl}</small></button>`;
+  }
+  const bd=[7,14,30].map(n=>`<span class="badge ${cc.best>=n?'on':''}">${n} يومًا متتاليًا</span>`).join('');
+  return `<div class="stack"><div><h2>سجلي</h2><p class="muted sm">آخر 5 أسابيع، وكل ما يظهر هنا خاص بك وحدك.</p></div>
+    <div class="card stack"><div class="pts"><div><b>${cc.cur}</b><span>السلسلة الحالية</span></div><div><b>${cc.best}</b><span>أطول سلسلة</span></div><div><b>${cc.total}</b><span>مجموع النقاط</span></div></div>
+      <div class="badges" aria-label="الشارات">${bd}</div></div>
+    <div class="card"><div class="cal">${DOW_SH.map(d=>`<span class="h">${d}</span>`).join('')}${cells}</div><div class="legend">${legend()}</div></div>
+    ${howPoints()}</div>`;
+}
+
+/* ---------- المشرف: نظرة سريعة ---------- */
+function viewHome(){
+  const today=dayKey(now()),L=active(),lo=addDays(today,-29);
+  const data=L.map(s=>{
+    const days=[];let req=0,ok=0;
+    for(let k=lo;k<=today;k=addDays(k,1)){const st=status(s.id,k,today);days.push(st);if(REQ.includes(st)){req++;if(st==='ok')ok++}}
+    const c=calc(s.id,today),run=missRun(s.id,today);
+    return{s,days,req,ok,rate:req?Math.round(ok/req*100):null,cur:c.cur,run,flag:run>=2,today:status(s.id,today,today)};
+  });
+  const rated=data.filter(d=>d.rate!=null);
+  const avg=rated.length?Math.round(rated.reduce((a,d)=>a+d.rate,0)/rated.length):null;
+  const restToday=isRest(today),rec_=data.filter(d=>d.today!=='open'&&d.today!=='rest').length,okT=data.filter(d=>d.today==='ok').length,flags=data.filter(d=>d.flag).length;
+  const sorters={attn:(a,b)=>(b.flag-a.flag)||((a.rate??101)-(b.rate??101)),rate:(a,b)=>(b.rate??-1)-(a.rate??-1),name:(a,b)=>a.s.name.localeCompare(b.s.name,'ar'),streak:(a,b)=>b.cur-a.cur};
+  data.sort(sorters[V.sort]);
+  const cards=data.map(d=>{
+    const o=STAT[d.today];
+    return `<button class="sc ${d.flag?'flag':''}" data-act="open" data-sid="${d.s.id}" aria-label="تفاصيل ${esc(d.s.name)}">
+      <div class="hd"><b>${esc(d.s.name)}</b><span class="rate">${d.rate==null?'—':d.rate+'%'}</span></div>
+      <div class="strip" role="img" aria-label="آخر 30 يومًا">${d.days.map(st=>`<i class="${STAT[st].c}"></i>`).join('')}</div>
+      <div class="ft"><span>سلسلة ${dys(d.cur)}</span><span>${d.flag?`بلا إنجاز ${dys(d.run)} متتالية`:`اليوم: ${o.t||'—'}`}</span></div></button>`;
   }).join('');
-  return `<div><h2>اللوحة</h2><p class="muted">${fmtDay(today,{weekday:'long',day:'numeric',month:'long'})}</p>
-    <div class="sum"><span>سجّل ${c.rec} من ${L.length}</span><span>أنجز ${c.ok}</span></div><div class="grid">${cards}</div></div>`;
+  const sortBtn=(k,l)=>`<button class="btn sec sm" data-act="sort" data-k="${k}" aria-pressed="${V.sort===k}">${l}</button>`;
+  return `<div class="stack"><div><h2>نظرة سريعة</h2><p class="muted">${fmtDay(today,{weekday:'long',day:'numeric',month:'long'})}. الشريط يمثل آخر 30 يومًا، الأقدم إلى اليمين.</p></div>
+    <div class="card tiles">
+      <div class="tile"><b>${restToday?'راحة':rec_+' من '+L.length}</b><span>${restToday?'اليوم':'سجّلوا اليوم'}</span></div>
+      <div class="tile"><b>${restToday?'—':okT}</b><span>أنجزوا اليوم</span></div>
+      <div class="tile"><b>${avg==null?'—':avg+'%'}</b><span>متوسط الإنجاز (30 يومًا)</span></div>
+      <div class="tile"><b>${flags}</b><span>يحتاجون متابعة</span></div></div>
+    <div class="ctl"><span class="muted sm">رتّب حسب</span>${sortBtn('attn','الأحوج للمتابعة')}${sortBtn('rate','الأعلى إنجازًا')}${sortBtn('streak','الأطول سلسلة')}${sortBtn('name','الاسم')}</div>
+    ${L.length?`<div class="grid">${cards}</div>`:'<p class="muted">لا يوجد طلاب. أضف طلابًا من قسم الإدارة.</p>'}
+    <div class="legend">${legend()}</div></div>`;
 }
 
-/* الأسبوع */
-function viewWeek(){
-  const today=dayKey(now()),ws=addDays(weekStart(today),V.wk*7),days=Array.from({length:7},(_,i)=>addDays(ws,i)),L=students();
-  const head=days.map(k=>`<th class="${k===today?'tdy':''}">${fmtDay(k,{weekday:'long'})}<b>${fmtDay(k,{day:'numeric'})}</b></th>`).join('');
-  const rows=L.map(s=>{
-    let n=0;
-    const cells=days.map(k=>{
-      const st=status(s.id,k,today),o=STAT[st];if(st==='ok')n++;
-      return `<td class="${k===today?'tdy':''}">${o.g?`<button class="c ${o.c}" data-act="cell" data-sid="${s.id}" data-day="${k}" aria-label="${esc(s.name)}، ${fmtDay(k,{weekday:'long',day:'numeric'})}: ${o.t}">${o.g}</button>`:'<span class="c fut"></span>'}</td>`;
-    }).join('');
-    return `<tr><th scope="row" class="nm"><button class="lnk" data-act="stu" data-sid="${s.id}">${esc(s.name)}</button></th><td class="tot">${n}/7</td>${cells}</tr>`;
-  }).join('');
-  const foot=days.map(k=>{
-    if(k>today)return '<td></td>';
-    let n=0;L.forEach(s=>{if(status(s.id,k,today)==='ok')n++});
-    return `<td>${n}/${L.length}</td>`;
-  }).join('');
-  const lg=['ok','ex','no','miss'].map(x=>`<span class="chip ${x}">${STAT[x].g} ${STAT[x].t}</span>`).join('');
-  return `<div><h2>الأسبوع</h2>
-    <div class="wkbar"><span class="muted">${fmtDay(ws,{day:'numeric',month:'long'})} إلى ${fmtDay(addDays(ws,6),{day:'numeric',month:'long'})}</span>
-    <span style="display:flex;gap:8px"><button class="btn sec" data-act="wk" data-d="-1">الأسبوع السابق</button><button class="btn sec" data-act="wk" data-d="1" ${V.wk>=0?'disabled':''}>الأسبوع التالي</button></span></div>
-    <div class="tw"><table><thead><tr><th class="nm" style="font-weight:500">الطالب</th><th>المنجزة</th>${head}</tr></thead><tbody>${rows}</tbody>
-    <tfoot><tr><th class="nm" style="font-weight:500">المنجزون</th><td></td>${foot}</tr></tfoot></table></div>
-    <div class="legend">${lg}</div></div>`;
+/* ---------- المشرف: متابعة طالب ---------- */
+function rangeOf(){
+  const today=dayKey(now());let from,to=today;
+  const p=V.d.preset;
+  if(p==='month')from=today.slice(0,7)+'-01';
+  else if(p==='custom'){from=V.d.from||addDays(today,-29);to=V.d.to||today}
+  else from=addDays(today,-(p-1));
+  if(to>today)to=today;
+  if(from>to)from=to;
+  return{from,to};
+}
+function daysOf(sid,from,to){
+  const today=dayKey(now()),s=stu(sid),lo=from<since(s)?since(s):from,out=[];
+  const c=calc(sid,today);
+  for(let k=lo;k<=to;k=addDays(k,1)){const st=status(sid,k,today);if(st==='na'||st==='future')continue;out.push({k,st,r:rec(sid,k),p:c.pts[k]})}
+  return out;
+}
+function statsOf(days){
+  let req=0,ok=0,ex=0,no=0,miss=0,tot=0,reg=0,best=0,cur=0,pts=0;
+  days.forEach(d=>{
+    if(REQ.includes(d.st)){req++}
+    if(d.st==='ok'){ok++;cur++;best=Math.max(best,cur)}else if(d.st==='ex'){ex++;cur=0}else if(d.st==='no'){no++;cur=0}else if(d.st==='miss'){miss++;cur=0}
+    if(d.r){tot+=d.r.minutes;reg++}
+    pts+=d.p||0;
+  });
+  return{req,ok,ex,no,miss,tot,reg,best,pts,rate:req?Math.round(ok/req*100):null,avg:reg?tot/reg:0};
+}
+function chartSVG(days){
+  const n=days.length;if(!n)return '';
+  const step=Math.min(28,(Math.max(320,n*10+60)-60)/n),bw=Math.max(3,step-Math.min(4,step*.3));
+  const W=Math.round(n*step+64),H=Math.round(Math.max(190,W*.5)),fs=Math.max(10,W/34);
+  const padT=12,padB=fs*3.4,padR=Math.max(46,fs*3.4),plotH=H-padT-padB;
+  const maxM=Math.max(60,...days.map(d=>Math.max(d.r?d.r.minutes:0,d.r?d.r.goal:0)));
+  const stepH=maxM>480?120:maxM>240?60:30,top=Math.ceil(maxM/stepH)*stepH;
+  const y=m=>padT+plotH-(m/top)*plotH;
+  let g='',b='',x='';
+  for(let m=0;m<=top;m+=stepH*(top/stepH>6?2:1)){
+    g+=`<line x1="0" x2="${W-padR}" y1="${y(m)}" y2="${y(m)}" stroke="var(--line)" stroke-width="1"/><text x="${W-padR+6}" y="${y(m)+fs*.35}" font-size="${fs}" fill="var(--mute)">${m%60===0?m/60+' س':m+' د'}</text>`;
+  }
+  const lab=n<=31?2:n<=62?5:7;
+  days.forEach((d,i)=>{
+    const xr=W-padR-(i+1)*step+(step-bw)/2;
+    const col={ok:'var(--ok)',ex:'var(--ex)',no:'var(--no)'}[d.st];
+    if(d.r&&col){const h=Math.max(2,(d.r.minutes/top)*plotH);b+=`<rect x="${xr}" y="${padT+plotH-h}" width="${bw}" height="${h}" rx="1.5" fill="${col}"><title>${fmtDay(d.k,{day:'numeric',month:'long'})}: ${fmtMin(d.r.minutes)}</title></rect>`;
+      b+=`<line x1="${xr-1}" x2="${xr+bw+1}" y1="${y(d.r.goal)}" y2="${y(d.r.goal)}" stroke="var(--ink)" stroke-width="1.5"/>`}
+    else if(d.st==='miss')b+=`<rect x="${xr}" y="${padT+plotH-3}" width="${bw}" height="3" fill="var(--miss)"/>`;
+    else if(d.st==='rest')b+=`<rect x="${xr}" y="${padT+plotH-2}" width="${bw}" height="2" fill="var(--line)"/>`;
+    if(i%lab===0||d.k.endsWith('-01'))x+=`<text x="${xr+bw/2}" y="${padT+plotH+fs*1.3}" font-size="${fs}" text-anchor="middle" fill="var(--mute)">${fmtDay(d.k,{day:'numeric'})}</text>`;
+    if(d.k.endsWith('-01')||i===0)x+=`<text x="${Math.min(xr+bw/2,W-padR-fs*1.8)}" y="${padT+plotH+fs*2.6}" font-size="${fs*.9}" text-anchor="middle" fill="var(--mute)">${fmtDay(d.k,{month:'long'})}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" style="direction:ltr" role="img" aria-label="الوقت المنجز كل يوم، والخط الأسود يمثل الإنجاز اليومي">${g}${b}${x}</svg>`;
+}
+function viewStu(){
+  const L=active();if(!L.length)return '<p class="muted">لا يوجد طلاب. أضف طلابًا من قسم الإدارة.</p>';
+  if(!V.d.sid||!L.some(s=>s.id===V.d.sid))V.d.sid=L[0].id;
+  const sid=V.d.sid,s=stu(sid),today=dayKey(now()),{from,to}=rangeOf(),days=daysOf(sid,from,to),st=statsOf(days),p=curPos(sid,today);
+  const pre=(v,l)=>`<button class="btn sec sm" data-act="preset" data-v="${v}" aria-pressed="${String(V.d.preset)===String(v)}">${l}</button>`;
+  const tile=(b,l)=>`<div class="tile"><b>${b}</b><span>${l}</span></div>`;
+  const rows=[...days].reverse().map(d=>{const o=STAT[d.st];return `<tr><td>${fmtDay(d.k,{weekday:'long',day:'numeric',month:'long'})}</td><td><span class="chip ${o.c}">${o.t}</span></td><td>${d.r?fmtMin(d.r.minutes)+' من '+fmtMin(d.r.goal):'—'}</td><td>${d.r?stageName(d.r.level,d.r.stage):'—'}</td><td>${d.r?(d.r.excuseType==='excuse'?esc(d.r.excuse):d.r.excuseType==='none'?'بدون عذر':''):''}</td><td>${d.p||0}</td></tr>`}).join('');
+  const changes=[];let prev=null;
+  days.forEach(d=>{if(!d.r)return;if(prev&&(prev.level!==d.r.level||prev.stage!==d.r.stage))changes.push(`<li><span>${stageName(d.r.level,d.r.stage)}</span><small>${fmtDay(d.k,{day:'numeric',month:'long'})}</small></li>`);prev=d.r});
+  return `<div class="stack"><div><h2>متابعة طالب</h2><p class="muted sm">اختر الطالب والفترة.</p></div>
+    <div class="card stack">
+      <div class="rng"><label class="fld" for="ssel">الطالب<select id="ssel">${L.map(x=>`<option value="${x.id}" ${x.id===sid?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label></div>
+      <div class="ctl">${pre(7,'7 أيام')}${pre(30,'30 يومًا')}${pre(60,'60 يومًا')}${pre('month','هذا الشهر')}</div>
+      <form id="rf" class="rng" novalidate><label class="fld" for="rfrom">من تاريخ<input id="rfrom" type="date" value="${from}" max="${today}"></label>
+        <label class="fld" for="rto">إلى تاريخ<input id="rto" type="date" value="${to}" max="${today}"></label>
+        <button class="btn sec" type="submit">عرض الفترة</button></form>
+      <p class="err" id="re" role="alert"></p></div>
+    <div class="card" style="display:flex;gap:16px;align-items:center">${building(p.l,p.s,'l')}<div><h3>${esc(s.name)}</h3><p class="muted sm">${stageName(p.l,p.s)}<br>إنجازه اليومي ${fmtMin(s.goal)}<br>الفترة: من ${fmtDay(from,{day:'numeric',month:'long'})} إلى ${fmtDay(to,{day:'numeric',month:'long'})}</p></div></div>
+    ${days.length?`<div class="card tiles">${tile(st.rate==null?'—':st.rate+'%','نسبة الإنجاز')}${tile(st.ok+' من '+st.req,'أيام الإنجاز')}${tile(st.no,'بلا عذر')}${tile(st.ex,'بعذر')}${tile(st.miss,'لم يسجّل')}${tile(fmtMin(st.tot),'إجمالي الوقت')}${tile(fmtMin(st.avg),'متوسط يوم التسجيل')}${tile(dys(st.best),'أطول سلسلة')}${tile(st.pts,'النقاط')}</div>
+    <div class="card"><h3>الوقت كل يوم</h3><p class="muted sm">الأعمدة هي الوقت المسجّل، والخط الأسود هو الإنجاز اليومي، والأقدم إلى اليمين.</p><div class="chartbox">${chartSVG(days)}</div><div class="legend">${legend()}</div></div>
+    ${changes.length?`<div class="card"><h3>الانتقال بين المراحل</h3><ul style="list-style:none;padding:0;margin:8px 0 0;display:grid;gap:4px">${changes.map(c=>c.replace('<li>','<li style="display:flex;justify-content:space-between;gap:8px">')).join('')}</ul></div>`:''}
+    <div class="row"><button class="btn sec" data-act="csv">تصدير الفترة (CSV)</button></div>
+    <div class="tw"><table class="dt"><thead><tr><th>التاريخ</th><th>الحالة</th><th>الوقت</th><th>الموضع</th><th>السبب</th><th>النقاط</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    :'<p class="muted">لا توجد أيام في هذه الفترة قبل انضمام الطالب.</p>'}</div>`;
+}
+function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
+function buildCSV(sid,from,to){
+  const days=daysOf(sid,from,to);
+  const head=['التاريخ','اليوم','الحالة','الوقت بالدقائق','الإنجاز اليومي بالدقائق','المستوى','المرحلة','السبب','النقاط'];
+  const lines=days.map(d=>[d.k,DOW_AR[dow(d.k)],STAT[d.st].t,d.r?d.r.minutes:'',d.r?d.r.goal:'',d.r?LV[d.r.level-1]:'',d.r?ST[d.r.stage-1]:'',d.r?(d.r.excuseType==='excuse'?d.r.excuse:d.r.excuseType==='none'?'بدون عذر':''):'',d.p||0].map(csvCell).join(','));
+  return [head.map(csvCell).join(','),...lines].join('\r\n');
+}
+function downloadCSV(name,text){
+  const b=new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'}),u=URL.createObjectURL(b),a=document.createElement('a');
+  a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);
 }
 
-/* المتابعة (المشرف) */
-function flags(sid,today){
-  const f=[];let miss=0,k=addDays(today,-1);
-  while(['no','miss'].includes(status(sid,k,today))){miss++;k=addDays(k,-1)}
-  if(miss>=2)f.push(`أيام متتالية بلا إنجاز: ${miss}`);
-  return f;
-}
-function newCode(){let c;do{c=String(100000+Math.floor(Math.random()*899999))}while(students().some(s=>s.code===c)||c===MENTOR_CODE);return c}
-function viewFollow(){
-  const today=dayKey(now()),L=students();
-  const need=L.map(s=>({s,f:flags(s.id,today)})).filter(x=>x.f.length);
-  const list=need.length?need.map(x=>`<div class="card flag"><b>${esc(x.s.name)}</b><span class="muted sm">${stageName(...Object.values(curPos(x.s.id,today)))}</span>${x.f.map(t=>`<span>${t}</span>`).join('')}<div><button class="btn sec" data-act="stu" data-sid="${x.s.id}">عرض التفاصيل</button></div></div>`).join(''):'<p class="muted">لا يوجد طالب يحتاج متابعة الآن.</p>';
-  const rows=L.map(s=>`<tr><td>${esc(s.name)}</td><td><code>${s.code}</code></td><td>${fmtMin(s.goal)}</td><td><button class="lnk" data-act="newcode" data-sid="${s.id}">رمز جديد</button></td></tr>`).join('');
-  return `<div class="stack"><div><h2>المتابعة</h2><p class="muted sm">يظهر هنا من لم ينجز يومين متتاليين أو أكثر. المرحلة الواحدة قد تطول، والمهم هو الإنجاز اليومي.</p></div>
-    <div class="stack">${list}</div>
-    <div class="card mgr"><h3>الطلاب ورموز الدخول</h3>
-      <div class="tw" style="border:0"><table><thead><tr><th style="text-align:start">الاسم</th><th style="text-align:start">الرمز</th><th style="text-align:start">إنجازه اليومي</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-      <form id="af" class="addrow"><input id="an" placeholder="اسم الطالب الجديد" aria-label="اسم الطالب الجديد" maxlength="30"><button class="btn pri" type="submit">إضافة طالب</button></form>
-      <p class="muted sm">أعطِ كل طالب رمزه مباشرة. الرمز يُعرض هنا للمشرف فقط.</p></div></div>`;
+/* ---------- المشرف: الإدارة ---------- */
+function newCode(){let c;do{c=String(100000+Math.floor(Math.random()*899999))}while(all().some(s=>s.code===c)||c===MENTOR_CODE);return c}
+function currentRestDow(){let d=6;for(const r of S.cfg.rest)d=r.dow;return d}
+function viewMgr(){
+  const A=all().filter(s=>!s.archived),R=all().filter(s=>s.archived);
+  const rows=A.map(s=>`<tr><td>${esc(s.name)}</td><td><code>${s.code}</code></td><td>${fmtMin(s.goal)}</td><td><div class="row"><button class="btn sec sm" data-act="newcode" data-sid="${s.id}">رمز جديد</button><button class="btn sec sm" data-act="arch" data-sid="${s.id}">أرشفة</button></div></td></tr>`).join('');
+  const arows=R.map(s=>`<tr><td>${esc(s.name)}</td><td><div class="row"><button class="btn sec sm" data-act="restore" data-sid="${s.id}">استعادة</button><button class="btn sm dng" data-act="delperm" data-sid="${s.id}">${V.cdel===s.id?'تأكيد الحذف النهائي':'حذف نهائي'}</button></div></td></tr>`).join('');
+  const xr=[...S.cfg.extra].sort().map(k=>`<li><span>${fmtDay(k,{weekday:'long',day:'numeric',month:'long'})}</span><button data-act="delrest" data-day="${k}" aria-label="إزالة الإجازة">✕</button></li>`).join('');
+  return `<div class="stack"><div><h2>الإدارة</h2></div>
+    <div class="card mgr stack"><h3>الطلاب ورموز الدخول</h3>
+      <div class="tw" style="border:0"><table><thead><tr><th>الاسم</th><th>الرمز</th><th>إنجازه اليومي</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <form id="af" class="addrow" novalidate><input id="an" type="text" placeholder="اسم الطالب الجديد" aria-label="اسم الطالب الجديد" maxlength="30"><input id="ag" type="number" min="${S.cfg.minGoal}" max="720" value="60" aria-label="الإنجاز اليومي بالدقائق"><button class="btn pri" type="submit">إضافة طالب</button></form>
+      <p class="muted sm">الإنجاز اليومي بالدقائق. أعطِ كل طالب رمزه مباشرة، والرمز يظهر هنا للمشرف فقط.</p><p class="err" id="ae" role="alert"></p></div>
+    <div class="card stack"><h3>الإعدادات</h3>
+      <label class="fld" for="rd">يوم الراحة الأسبوعي<select id="rd">${DOW_AR.map((d,i)=>`<option value="${i}" ${i===currentRestDow()?'selected':''}>${d}</option>`).join('')}</select></label>
+      <p class="muted sm">لا يوجد تسجيل في يوم الراحة، ولا يكسر السلسلة ولا يزيدها. التغيير يسري من اليوم ولا يغيّر الأيام السابقة.</p>
+      <form id="mf" class="addrow" novalidate><label class="fld" for="mg" style="flex:1">الحد الأدنى للإنجاز اليومي (بالدقائق)<input id="mg" type="number" min="15" max="180" value="${S.cfg.minGoal}"></label><button class="btn sec" type="submit" style="align-self:end">حفظ</button></form>
+      <div class="stack"><b>أيام إجازة استثنائية</b>
+        ${xr?`<ul class="xl">${xr}</ul>`:'<p class="muted sm">لا توجد. أضف يومًا مثل العيد أو فترة الاختبارات.</p>'}
+        <form id="xf" class="addrow" novalidate><input id="xd" type="date" aria-label="تاريخ الإجازة" style="flex:1;min-width:150px"><button class="btn sec" type="submit">إضافة يوم إجازة</button></form></div></div>
+    ${R.length?`<div class="card mgr stack"><h3>المؤرشفون</h3><p class="muted sm">لا يظهرون في القوائم ولا يستطيعون الدخول، وسجلهم محفوظ.</p><div class="tw" style="border:0"><table><thead><tr><th>الاسم</th><th></th></tr></thead><tbody>${arows}</tbody></table></div></div>`:''}</div>`;
 }
 
-/* نوافذ التفاصيل */
-function dayDetail(sid,k){
-  const today=dayKey(now()),s=stu(sid),st=status(sid,k,today),r=rec(sid,k),o=STAT[st];
+/* ---------- نوافذ التفاصيل ---------- */
+function dayDetail(sid,k,withPts){
+  const today=dayKey(now()),s=stu(sid),st=status(sid,k,today),r=rec(sid,k),o=STAT[st],c=calc(sid,today),pp=c.parts[k];
   return `<h3>${esc(s.name)}</h3><p class="muted">${fmtDay(k,{weekday:'long',day:'numeric',month:'long'})}</p>
     <p style="margin:10px 0"><span class="chip ${o.c}">${o.t}</span></p>
-    ${r?`<dl><dt>الوقت</dt><dd>${fmtMin(r.minutes)} من ${fmtMin(r.goal)}</dd><dt>موضعه</dt><dd>${stageName(r.level,r.stage)}</dd>${r.excuseType?`<dt>السبب</dt><dd>${r.excuseType==='excuse'?esc(r.excuse):'بدون عذر'}</dd>`:''}</dl>`
-    :st==='miss'?'<p>لم يسجّل في هذا اليوم، ويُحسب بلا إنجاز.</p>':'<p>لم يسجّل بعد، والتسجيل مفتوح حتى الخامسة فجرًا.</p>'}`;
-}
-function stuModal(sid){
-  const today=dayKey(now()),s=stu(sid),p=curPos(sid,today),c={ok:0,ex:0,no:0,miss:0};
-  for(let i=0;i<28;i++){const st=status(sid,addDays(today,-i),today);if(c[st]!==undefined)c[st]++}
-  const items=[];
-  for(let i=0;i<14;i++){
-    const k=addDays(today,-i),st=status(sid,k,today);if(st==='na')break;
-    const r=rec(sid,k),o=STAT[st];
-    items.push(`<li><span>${fmtDay(k,{weekday:'long',day:'numeric',month:'long'})}</span><span class="chip ${o.c}">${o.t}</span>${r?`<small>${fmtMin(r.minutes)} من ${fmtMin(r.goal)}${r.excuseType==='excuse'?'، العذر: '+esc(r.excuse):r.excuseType==='none'?'، بدون عذر':''}</small>`:''}</li>`);
-  }
-  return `<div style="display:flex;gap:16px;align-items:center">${building(p.l,p.s,'l')}<div><h3>${esc(s.name)}</h3><p class="muted sm">${stageName(p.l,p.s)}<br>إنجازه اليومي ${fmtMin(s.goal)}<br>سلسلة: ${dys(streak(sid,today))}</p></div></div>
-    <p class="sm" style="margin-top:12px">آخر 28 يومًا: أنجز ${c.ok}، بعذر ${c.ex}، بلا عذر ${c.no}، لم يسجّل ${c.miss}</p>
-    <ul>${items.join('')}</ul>`;
+    ${r?`<dl><dt>الوقت</dt><dd>${fmtMin(r.minutes)} من ${fmtMin(r.goal)}</dd><dt>الموضع</dt><dd>${stageName(r.level,r.stage)}</dd>${r.excuseType?`<dt>السبب</dt><dd>${r.excuseType==='excuse'?esc(r.excuse):'بدون عذر'}</dd>`:''}${withPts&&pp?`<dt>النقاط</dt><dd>${pp.base+pp.bonus+pp.time}: ${pp.base} أساسية، ${pp.bonus} للسلسلة، ${pp.time} للوقت</dd>`:''}</dl>`
+    :st==='miss'?'<p>لم يسجّل في هذا اليوم، ويُحسب بلا إنجاز.</p>':st==='rest'?'<p>يوم راحة، لا تسجيل فيه ولا يؤثر على السلسلة.</p>':'<p>لم يسجّل بعد، والتسجيل مفتوح حتى نهاية اليوم.</p>'}`;
 }
 function goalModal(){
-  const s=stu(S.session.id);
-  return `<form id="gf" class="stack" novalidate><h3>إنجازي اليومي</h3><p class="muted sm">الحد الأدنى الذي تلتزم به كل يوم. التغيير يسري على تسجيلاتك القادمة.</p>
+  const s=stu(S.session.id),today=dayKey(now()),last=S.goalAt[s.id],wait=last?7-diffDays(today,last):0;
+  return `<form id="gf" class="stack" novalidate><h3>إنجازي اليومي</h3><p class="muted sm">الحد الأدنى الذي تلتزم به كل يوم، ولا يقل عن ${fmtMin(S.cfg.minGoal)}. يمكنك تغييره مرة كل أسبوع، والتغيير يسري على تسجيلاتك القادمة.</p>
+    ${wait>0?`<p class="banner">تغيّر هدفك مؤخرًا. يمكنك تغييره بعد ${dys(wait)}.</p>`:''}
     <fieldset class="time"><legend>الوقت</legend><label for="gh">ساعات<input id="gh" name="h" type="number" min="0" max="12" inputmode="numeric" value="${Math.floor(s.goal/60)}"></label>
     <label for="gm">دقائق<input id="gm" name="m" type="number" min="0" max="59" inputmode="numeric" value="${s.goal%60}"></label></fieldset>
-    <p class="err" id="ge" role="alert"></p><div><button class="btn pri" type="submit">حفظ</button></div></form>`;
+    <p class="err" id="ge" role="alert"></p><div><button class="btn pri" type="submit" ${wait>0?'disabled':''}>حفظ</button></div></form>`;
 }
 
-/* ---------- الأحداث ---------- */
+/* ================= الأحداث ================= */
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-act]');
   if(!t){if(e.target===$('#dlg'))$('#dlg').close();return}
-  const a=t.dataset.act;
-  if(a==='tab'){V.tab=t.dataset.tab;V.editing=false;renderApp()}
+  const a=t.dataset.act,sid=t.dataset.sid;
+  if(a==='tab'){V.tab=t.dataset.tab;V.editing=false;V.cdel=null;renderApp()}
   else if(a==='out'){S.session=null;persist();renderLogin()}
   else if(a==='demo'){login(t.dataset.code)}
   else if(a==='edit'){V.editing=true;renderView()}
   else if(a==='goal'){openModal(goalModal())}
-  else if(a==='stu'){openModal(stuModal(t.dataset.sid))}
-  else if(a==='cell'){openModal(dayDetail(t.dataset.sid,t.dataset.day))}
-  else if(a==='wk'){V.wk=Math.min(0,V.wk+ +t.dataset.d);renderView()}
+  else if(a==='lb'){V.lb=t.dataset.p;renderView()}
+  else if(a==='mycell'){openModal(dayDetail(S.session.id,t.dataset.day,true))}
+  else if(a==='sort'){V.sort=t.dataset.k;renderView()}
+  else if(a==='open'){V.d.sid=sid;V.tab='stu';renderApp()}
+  else if(a==='preset'){V.d.preset=t.dataset.v==='month'?'month':+t.dataset.v;renderView()}
+  else if(a==='csv'){const {from,to}=rangeOf(),s=stu(V.d.sid);downloadCSV(`binaa-${s.name}-${from}-${to}.csv`,buildCSV(V.d.sid,from,to))}
   else if(a==='close'){$('#dlg').close()}
-  else if(a==='newcode'){const c=newCode();S.codes[t.dataset.sid]=c;persist();renderView();toast('الرمز الجديد: '+c)}
+  else if(a==='newcode'){const c=newCode();S.codes[sid]=c;persist();renderView();toast('الرمز الجديد: '+c)}
+  else if(a==='arch'){S.arch[sid]=true;persist();renderView();toast('تمت الأرشفة')}
+  else if(a==='restore'){delete S.arch[sid];persist();renderView();toast('تمت الاستعادة')}
+  else if(a==='delperm'){
+    if(V.cdel!==sid){V.cdel=sid;renderView();return}
+    S.del[sid]=true;delete S.ov[sid];delete S.goals[sid];delete S.codes[sid];delete S.arch[sid];S.extra=S.extra.filter(x=>x.id!==sid);
+    V.cdel=null;persist();renderView();toast('تم الحذف النهائي');
+  }
+  else if(a==='delrest'){S.cfg.extra=S.cfg.extra.filter(x=>x!==t.dataset.day);persist();renderView()}
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target;
   if(f.id==='lf')login($('#code').value);
   else if(f.id==='cf')submitForm(f);
   else if(f.id==='gf'){
-    const m=(parseInt(f.h.value)||0)*60+(parseInt(f.m.value)||0);
-    if(m<15){$('#ge').textContent='الحد الأدنى 15 دقيقة.';return}
+    const sid=S.session.id,today=dayKey(now()),m=(parseInt(f.h.value)||0)*60+(parseInt(f.m.value)||0),last=S.goalAt[sid];
+    if(last&&diffDays(today,last)<7){$('#ge').textContent='يمكنك تغيير إنجازك مرة كل أسبوع.';return}
+    if(m<S.cfg.minGoal){$('#ge').textContent='الحد الأدنى '+fmtMin(S.cfg.minGoal)+'.';return}
     if(m>12*60){$('#ge').textContent='الحد الأعلى 12 ساعة.';return}
-    S.goals[S.session.id]=m;persist();$('#dlg').close();renderView();toast('تم الحفظ');
+    S.goals[sid]=m;S.goalAt[sid]=today;persist();$('#dlg').close();renderView();toast('تم الحفظ');
   }
   else if(f.id==='af'){
-    const n=$('#an').value.trim();if(!n)return;
-    const s={id:'x'+Date.now().toString(36),name:n,code:newCode(),goal:60,since:dayKey(now())};
+    const n=$('#an').value.trim(),g=parseInt($('#ag').value)||0;
+    if(!n){$('#ae').textContent='اكتب اسم الطالب.';return}
+    if(g<S.cfg.minGoal||g>720){$('#ae').textContent='الإنجاز اليومي بين '+S.cfg.minGoal+' و720 دقيقة.';return}
+    const s={id:'x'+Date.now().toString(36),name:n,code:newCode(),goal:g,since:dayKey(now())};
     S.extra.push(s);persist();renderView();toast('تمت الإضافة. رمز '+n+': '+s.code);
+  }
+  else if(f.id==='mf'){
+    const m=parseInt($('#mg').value)||0;if(m<15||m>180){toast('الحد الأدنى بين 15 و180 دقيقة');return}
+    S.cfg.minGoal=m;persist();renderView();toast('تم الحفظ');
+  }
+  else if(f.id==='xf'){
+    const d=$('#xd').value;if(!d)return;
+    if(!S.cfg.extra.includes(d))S.cfg.extra.push(d);persist();renderView();toast('تمت الإضافة');
+  }
+  else if(f.id==='rf'){
+    const a=$('#rfrom').value,b=$('#rto').value,today=dayKey(now());
+    if(!a||!b){$('#re').textContent='اختر تاريخ البداية والنهاية.';return}
+    if(a>b){$('#re').textContent='تاريخ البداية بعد تاريخ النهاية. بدّلهما.';return}
+    if(diffDays(b,a)>365){$('#re').textContent='الفترة أطول من سنة. اختر فترة أقصر.';return}
+    V.d.preset='custom';V.d.from=a;V.d.to=b>today?today:b;renderView();
   }
 });
 document.addEventListener('input',e=>{if(e.target.form&&e.target.form.id==='cf')syncForm()});
 document.addEventListener('change',e=>{
-  const f=e.target.form;if(!f||f.id!=='cf')return;
+  const f=e.target.form;
+  if(e.target.id==='ssel'){V.d.sid=e.target.value;renderView();return}
+  if(e.target.id==='rd'){
+    const today=dayKey(now());S.cfg.rest=S.cfg.rest.filter(r=>r.from!==today);S.cfg.rest.push({from:today,dow:+e.target.value});S.cfg.rest.sort((a,b)=>a.from<b.from?-1:1);
+    persist();renderView();toast('يوم الراحة: '+DOW_AR[+e.target.value]);return;
+  }
+  if(!f||f.id!=='cf')return;
   if(e.target.name==='mode'){
     const g=stu(S.session.id).goal,v=e.target.value==='done'?g:0;
     f.h.value=Math.floor(v/60);f.m.value=v%60;
@@ -531,15 +813,16 @@ document.addEventListener('change',e=>{
   syncForm();
 });
 
-/* تحديث العدّ التنازلي، وإعادة الرسم عند تغيّر اليوم عند الخامسة فجرًا */
+/* العدّ التنازلي، وإعادة الرسم عند تغيّر اليوم */
 let _dk=dayKey(now());
 setInterval(()=>{
   const k=dayKey(now());
   if(k!==_dk){_dk=k;if(S.session&&!$('#dlg').open){V.editing=false;renderApp()}}
-  const cd=$('#cd');if(cd)cd.textContent=countdown();
+  const cd=$('#cd');if(cd)cd.textContent=countdownText(dayKey(now()));
 },30000);
 
 S.session?renderApp():renderLogin();
+
 </script>
 </body>
 </html>
