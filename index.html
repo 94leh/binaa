@@ -316,7 +316,7 @@ function seedRec(st,k){
 /* ================= الحالة المحفوظة (في متصفحك فقط) ================= */
 const LS='binaa-demo-v2';
 let S=(()=>{try{return JSON.parse(localStorage.getItem(LS))}catch(e){return null}})()||{};
-S.ov=S.ov||{};S.goals=S.goals||{};S.goalAt=S.goalAt||{};S.codes=S.codes||{};S.extra=S.extra||[];S.arch=S.arch||{};S.del=S.del||{};S.session=S.session||null;
+S.ov=S.ov||{};S.stage=S.stage||{};S.goals=S.goals||{};S.goalAt=S.goalAt||{};S.codes=S.codes||{};S.extra=S.extra||[];S.arch=S.arch||{};S.del=S.del||{};S.session=S.session||null;
 S.cfg=S.cfg||{};S.cfg.minGoal=S.cfg.minGoal||30;S.cfg.rest=S.cfg.rest||[{from:'0000-00-00',dow:6}];S.cfg.extra=S.cfg.extra||[];
 let _all=null;
 const persist=()=>{_all=null;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
@@ -365,10 +365,15 @@ function board(p,today){
   rows.forEach((r,i)=>r.rank=i+1);
   return rows;
 }
-function curPos(sid,today){
-  for(let i=0;i<=WIN;i++){const r=rec(sid,addDays(today,-i));if(r)return{l:r.level,s:r.stage}}
+/* المستوى والمرحلة يحددهما المشرف: سجل التغييرات في S.stage، وإن لم يوجد فآخر تسجيل */
+function stageAt(sid,k){
+  let e=null;for(const x of (S.stage[sid]||[])){if(x.from<=k)e=x}
+  if(e)return{l:e.l,s:e.s};
+  for(let i=0;i<=WIN;i++){const r=rec(sid,addDays(k,-i));if(r)return{l:r.level,s:r.stage}}
   return{l:1,s:1};
 }
+const curPos=(sid,today)=>stageAt(sid,today);
+const stageLabel=(sid,k)=>{const q=stageAt(sid,k);return stageName(q.l,q.s)};
 function building(l,s,size){
   const pos=(l-1)*3+(s-1);let h='';
   for(let lv=3;lv>=1;lv--){h+='<div class="fl">';for(let st=1;st<=3;st++){const i=(lv-1)*3+st-1;h+=`<i class="${i<pos?'d':i===pos?'c':''}"></i>`}h+='</div>'}
@@ -462,8 +467,8 @@ function viewToday(){
         ${r.excuseType?`<dt>السبب</dt><dd>${r.excuseType==='excuse'?esc(r.excuse):'بدون عذر'}</dd>`:''}</dl>
         <div><button class="btn sec" data-act="edit">تعديل التسجيل</button></div></div>`;
     }else{
-      const p=r?{mode:r.minutes>=r.goal?'done':'not',level:r.level,stage:r.stage,h:Math.floor(r.minutes/60),m:r.minutes%60,ex:r.excuseType,txt:r.excuse}
-               :{mode:'done',level:pos.l,stage:pos.s,h:Math.floor(s.goal/60),m:s.goal%60,ex:null,txt:''};
+      const p=r?{mode:r.minutes>=r.goal?'done':'not',pos,h:Math.floor(r.minutes/60),m:r.minutes%60,ex:r.excuseType,txt:r.excuse}
+               :{mode:'done',pos,h:Math.floor(s.goal/60),m:s.goal%60,ex:null,txt:''};
       form=formHTML(p);
     }
     body=goalCard+form;
@@ -482,7 +487,7 @@ function viewToday(){
     ${body}
     <div class="card stack"><div class="pts"><div><b>${cc.cur}</b><span>أيام السلسلة</span></div><div><b>${wk}</b><span>نقاط الأسبوع</span></div><div><b>${mo}</b><span>نقاط الشهر</span></div></div>
       ${nextTxt?`<p class="muted sm">${nextTxt}</p>`:''}</div>
-    <div class="card" style="display:flex;gap:16px;align-items:center">${building(pos.l,pos.s,'l')}<div><b>${stageName(pos.l,pos.s)}</b><p class="muted sm">موضعك في الخطة</p></div></div></div>`;
+    <div class="card" style="display:flex;gap:16px;align-items:center">${building(pos.l,pos.s,'l')}<div><b>${stageName(pos.l,pos.s)}</b><p class="muted sm">موضعك في الخطة. يحدّثه المشرف عندما تنهي مرحلتك.</p></div></div></div>`;
 }
 function formHTML(p){
   const seg=(name,vals,sel,label)=>`<fieldset class="seg"><legend>${label}</legend>${vals.map((v,i)=>`<label><input type="radio" name="${name}" value="${i+1}" ${sel==i+1?'checked':''}><span>${v}</span></label>`).join('')}</fieldset>`;
@@ -491,8 +496,7 @@ function formHTML(p){
     <fieldset class="seg"><legend>هل أنجزت إنجازك اليومي؟</legend>
       <label><input type="radio" name="mode" value="done" ${p.mode==='done'?'checked':''}><span>أنجزت</span></label>
       <label><input type="radio" name="mode" value="not" ${p.mode==='not'?'checked':''}><span>لم أنجز</span></label></fieldset>
-    ${seg('level',LV,p.level,'المستوى')}
-    ${seg('stage',ST,p.stage,'المرحلة')}
+    <p class="muted sm">موضعك الحالي: <b style="color:var(--ink)">${stageName(p.pos.l,p.pos.s)}</b>. يحدّده المشرف عندما تنهي مرحلتك.</p>
     <fieldset class="time"><legend>الوقت الذي أنجزته اليوم</legend>
       <label for="fh">ساعات<input id="fh" name="h" type="number" min="0" max="16" inputmode="numeric" value="${p.h}"></label>
       <label for="fm">دقائق<input id="fm" name="m" type="number" min="0" max="59" inputmode="numeric" value="${p.m}"></label></fieldset>
@@ -518,7 +522,7 @@ function syncForm(){
   f.txt.hidden=f.ex.value!=='excuse';
 }
 function submitForm(f){
-  const sid=S.session.id,s=stu(sid),k=dayKey(now()),min=formMinutes(f),ok=min>=s.goal;
+  const sid=S.session.id,s=stu(sid),k=dayKey(now()),min=formMinutes(f),ok=min>=s.goal,pos=stageAt(sid,k);
   const err=m=>{$('#fe').textContent=m;return false};
   if(isRest(k))return err('اليوم راحة ولا يوجد تسجيل.');
   if(min>16*60)return err('الوقت أكبر من 16 ساعة. راجع الساعات والدقائق.');
@@ -528,7 +532,7 @@ function submitForm(f){
     if(!exT)return err('اختر: بدون عذر، أو لدي عذر.');
     if(exT==='excuse'){exX=f.txt.value.trim();if(!exX)return err('اكتب عذرك في الخانة.')}
   }
-  (S.ov[sid]=S.ov[sid]||{})[k]={level:+f.level.value,stage:+f.stage.value,minutes:min,goal:s.goal,excuseType:exT,excuse:exX,ts:now()};
+  (S.ov[sid]=S.ov[sid]||{})[k]={level:pos.l,stage:pos.s,minutes:min,goal:s.goal,excuseType:exT,excuse:exX,ts:now()};
   persist();V.editing=false;renderView();
   toast('تم التسجيل');
 }
@@ -665,9 +669,9 @@ function viewStu(){
   const sid=V.d.sid,s=stu(sid),today=dayKey(now()),{from,to}=rangeOf(),days=daysOf(sid,from,to),st=statsOf(days),p=curPos(sid,today);
   const pre=(v,l)=>`<button class="btn sec sm" data-act="preset" data-v="${v}" aria-pressed="${String(V.d.preset)===String(v)}">${l}</button>`;
   const tile=(b,l)=>`<div class="tile"><b>${b}</b><span>${l}</span></div>`;
-  const rows=[...days].reverse().map(d=>{const o=STAT[d.st];return `<tr><td>${fmtDay(d.k,{weekday:'long',day:'numeric',month:'long'})}</td><td><span class="chip ${o.c}">${o.t}</span></td><td>${d.r?fmtMin(d.r.minutes)+' من '+fmtMin(d.r.goal):'—'}</td><td>${d.r?stageName(d.r.level,d.r.stage):'—'}</td><td>${d.r?(d.r.excuseType==='excuse'?esc(d.r.excuse):d.r.excuseType==='none'?'بدون عذر':''):''}</td><td>${d.p||0}</td></tr>`}).join('');
+  const rows=[...days].reverse().map(d=>{const o=STAT[d.st];return `<tr><td>${fmtDay(d.k,{weekday:'long',day:'numeric',month:'long'})}</td><td><span class="chip ${o.c}">${o.t}</span></td><td>${d.r?fmtMin(d.r.minutes)+' من '+fmtMin(d.r.goal):'—'}</td><td>${d.st==='rest'?'—':stageLabel(sid,d.k)}</td><td>${d.r?(d.r.excuseType==='excuse'?esc(d.r.excuse):d.r.excuseType==='none'?'بدون عذر':''):''}</td><td>${d.p||0}</td></tr>`}).join('');
   const changes=[];let prev=null;
-  days.forEach(d=>{if(!d.r)return;if(prev&&(prev.level!==d.r.level||prev.stage!==d.r.stage))changes.push(`<li><span>${stageName(d.r.level,d.r.stage)}</span><small>${fmtDay(d.k,{day:'numeric',month:'long'})}</small></li>`);prev=d.r});
+  days.forEach(d=>{const q=stageAt(sid,d.k);if(prev&&(prev.l!==q.l||prev.s!==q.s))changes.push(`<li><span>${stageName(q.l,q.s)}</span><small>${fmtDay(d.k,{day:'numeric',month:'long'})}</small></li>`);prev=q});
   return `<div class="stack"><div><h2>متابعة طالب</h2><p class="muted sm">اختر الطالب والفترة.</p></div>
     <div class="card stack">
       <div class="rng"><label class="fld" for="ssel">الطالب<select id="ssel">${L.map(x=>`<option value="${x.id}" ${x.id===sid?'selected':''}>${esc(x.name)}</option>`).join('')}</select></label></div>
@@ -677,6 +681,10 @@ function viewStu(){
         <button class="btn sec" type="submit">عرض الفترة</button></form>
       <p class="err" id="re" role="alert"></p></div>
     <div class="card" style="display:flex;gap:16px;align-items:center">${building(p.l,p.s,'l')}<div><h3>${esc(s.name)}</h3><p class="muted sm">${stageName(p.l,p.s)}<br>إنجازه اليومي ${fmtMin(s.goal)}<br>الفترة: من ${fmtDay(from,{day:'numeric',month:'long'})} إلى ${fmtDay(to,{day:'numeric',month:'long'})}</p></div></div>
+    <form id="stf" class="card stack" data-sid="${sid}" novalidate><h3>تحديد المستوى والمرحلة</h3><p class="muted sm">عندما ينهي الطالب مرحلته، حدّد موضعه الجديد. يسري من اليوم ولا يغيّر الأيام السابقة.</p>
+      <div class="rng"><label class="fld" for="stl">المستوى<select id="stl">${LV.map((v,i)=>`<option value="${i+1}" ${i+1===p.l?'selected':''}>${v}</option>`).join('')}</select></label>
+      <label class="fld" for="sts">المرحلة<select id="sts">${ST.map((v,i)=>`<option value="${i+1}" ${i+1===p.s?'selected':''}>${v}</option>`).join('')}</select></label>
+      <button class="btn pri" type="submit">حفظ</button></div></form>
     ${days.length?`<div class="card tiles">${tile(st.rate==null?'—':st.rate+'%','نسبة الإنجاز')}${tile(st.ok+' من '+st.req,'أيام الإنجاز')}${tile(st.no,'بلا عذر')}${tile(st.ex,'بعذر')}${tile(st.miss,'لم يسجّل')}${tile(fmtMin(st.tot),'إجمالي الوقت')}${tile(fmtMin(st.avg),'متوسط يوم التسجيل')}${tile(dys(st.best),'أطول سلسلة')}${tile(st.pts,'النقاط')}</div>
     <div class="card"><h3>الوقت كل يوم</h3><p class="muted sm">الأعمدة هي الوقت المسجّل، والخط الأسود هو الإنجاز اليومي، والأقدم إلى اليمين.</p><div class="chartbox">${chartSVG(days)}</div><div class="legend">${legend()}</div></div>
     ${changes.length?`<div class="card"><h3>الانتقال بين المراحل</h3><ul style="list-style:none;padding:0;margin:8px 0 0;display:grid;gap:4px">${changes.map(c=>c.replace('<li>','<li style="display:flex;justify-content:space-between;gap:8px">')).join('')}</ul></div>`:''}
@@ -688,7 +696,7 @@ function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
 function buildCSV(sid,from,to){
   const days=daysOf(sid,from,to);
   const head=['التاريخ','اليوم','الحالة','الوقت بالدقائق','الإنجاز اليومي بالدقائق','المستوى','المرحلة','السبب','النقاط'];
-  const lines=days.map(d=>[d.k,DOW_AR[dow(d.k)],STAT[d.st].t,d.r?d.r.minutes:'',d.r?d.r.goal:'',d.r?LV[d.r.level-1]:'',d.r?ST[d.r.stage-1]:'',d.r?(d.r.excuseType==='excuse'?d.r.excuse:d.r.excuseType==='none'?'بدون عذر':''):'',d.p||0].map(csvCell).join(','));
+  const lines=days.map(d=>[d.k,DOW_AR[dow(d.k)],STAT[d.st].t,d.r?d.r.minutes:'',d.r?d.r.goal:'',d.st==='rest'?'':LV[stageAt(sid,d.k).l-1],d.st==='rest'?'':ST[stageAt(sid,d.k).s-1],d.r?(d.r.excuseType==='excuse'?d.r.excuse:d.r.excuseType==='none'?'بدون عذر':''):'',d.p||0].map(csvCell).join(','));
   return [head.map(csvCell).join(','),...lines].join('\r\n');
 }
 function downloadCSV(name,text){
@@ -701,12 +709,12 @@ function newCode(){let c;do{c=String(100000+Math.floor(Math.random()*899999))}wh
 function currentRestDow(){let d=6;for(const r of S.cfg.rest)d=r.dow;return d}
 function viewMgr(){
   const A=all().filter(s=>!s.archived),R=all().filter(s=>s.archived);
-  const rows=A.map(s=>`<tr><td>${esc(s.name)}</td><td><code>${s.code}</code></td><td>${fmtMin(s.goal)}</td><td><div class="row"><button class="btn sec sm" data-act="newcode" data-sid="${s.id}">رمز جديد</button><button class="btn sec sm" data-act="arch" data-sid="${s.id}">أرشفة</button></div></td></tr>`).join('');
+  const rows=A.map(s=>`<tr><td>${esc(s.name)}</td><td><code>${s.code}</code></td><td>${fmtMin(s.goal)}</td><td>${stageLabel(s.id,dayKey(now()))}</td><td><div class="row"><button class="btn sec sm" data-act="newcode" data-sid="${s.id}">رمز جديد</button><button class="btn sec sm" data-act="arch" data-sid="${s.id}">أرشفة</button></div></td></tr>`).join('');
   const arows=R.map(s=>`<tr><td>${esc(s.name)}</td><td><div class="row"><button class="btn sec sm" data-act="restore" data-sid="${s.id}">استعادة</button><button class="btn sm dng" data-act="delperm" data-sid="${s.id}">${V.cdel===s.id?'تأكيد الحذف النهائي':'حذف نهائي'}</button></div></td></tr>`).join('');
   const xr=[...S.cfg.extra].sort().map(k=>`<li><span>${fmtDay(k,{weekday:'long',day:'numeric',month:'long'})}</span><button data-act="delrest" data-day="${k}" aria-label="إزالة الإجازة">✕</button></li>`).join('');
   return `<div class="stack"><div><h2>الإدارة</h2></div>
     <div class="card mgr stack"><h3>الطلاب ورموز الدخول</h3>
-      <div class="tw" style="border:0"><table><thead><tr><th>الاسم</th><th>الرمز</th><th>إنجازه اليومي</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="tw" style="border:0"><table><thead><tr><th>الاسم</th><th>الرمز</th><th>إنجازه اليومي</th><th>موضعه</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
       <form id="af" class="addrow" novalidate><input id="an" type="text" placeholder="اسم الطالب الجديد" aria-label="اسم الطالب الجديد" maxlength="30"><input id="ag" type="number" min="${S.cfg.minGoal}" max="720" value="60" aria-label="الإنجاز اليومي بالدقائق"><button class="btn pri" type="submit">إضافة طالب</button></form>
       <p class="muted sm">الإنجاز اليومي بالدقائق. أعطِ كل طالب رمزه مباشرة، والرمز يظهر هنا للمشرف فقط.</p><p class="err" id="ae" role="alert"></p></div>
     <div class="card stack"><h3>الإعدادات</h3>
@@ -758,7 +766,7 @@ document.addEventListener('click',e=>{
   else if(a==='restore'){delete S.arch[sid];persist();renderView();toast('تمت الاستعادة')}
   else if(a==='delperm'){
     if(V.cdel!==sid){V.cdel=sid;renderView();return}
-    S.del[sid]=true;delete S.ov[sid];delete S.goals[sid];delete S.codes[sid];delete S.arch[sid];S.extra=S.extra.filter(x=>x.id!==sid);
+    S.del[sid]=true;delete S.ov[sid];delete S.stage[sid];delete S.goals[sid];delete S.codes[sid];delete S.arch[sid];S.extra=S.extra.filter(x=>x.id!==sid);
     V.cdel=null;persist();renderView();toast('تم الحذف النهائي');
   }
   else if(a==='delrest'){S.cfg.extra=S.cfg.extra.filter(x=>x!==t.dataset.day);persist();renderView()}
@@ -780,6 +788,11 @@ document.addEventListener('submit',e=>{
     if(g<S.cfg.minGoal||g>720){$('#ae').textContent='الإنجاز اليومي بين '+S.cfg.minGoal+' و720 دقيقة.';return}
     const s={id:'x'+Date.now().toString(36),name:n,code:newCode(),goal:g,since:dayKey(now())};
     S.extra.push(s);persist();renderView();toast('تمت الإضافة. رمز '+n+': '+s.code);
+  }
+  else if(f.id==='stf'){
+    const sid=f.dataset.sid,l=+$('#stl').value,s=+$('#sts').value,today=dayKey(now());
+    const tl=(S.stage[sid]||[]).filter(x=>x.from!==today);tl.push({from:today,l,s});tl.sort((a,b)=>a.from<b.from?-1:1);
+    S.stage[sid]=tl;persist();renderView();toast('تم تحديث موضع '+stu(sid).name);
   }
   else if(f.id==='mf'){
     const m=parseInt($('#mg').value)||0;if(m<15||m>180){toast('الحد الأدنى بين 15 و180 دقيقة');return}
