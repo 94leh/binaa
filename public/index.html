@@ -237,6 +237,7 @@ dialog li small{grid-column:1/-1;color:var(--mute)}
   #toast{bottom:24px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.codebox{font:700 2rem/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.12em;text-align:center;padding:18px 8px;margin:12px 0;border:2px dashed var(--line,#ccc);border-radius:12px;user-select:all;direction:ltr}
 
 </style>
 </head>
@@ -250,18 +251,94 @@ dialog li small{grid-column:1/-1;color:var(--mute)}
 
 </script>
 <script>
+/* منطق مشترك بين الخادم والمتصفح: الوقت والنقاط والسلسلة. لا يعتمد على أي تخزين. */
+const DAY=864e5,HR=36e5;
+const GRACE=2*HR;
+const BASE=10,BONUS_MAX=13,TIME_STEP=30,TIME_MAX=8;
+const addDays=(k,n)=>new Date(Date.parse(k+'T00:00:00Z')+n*DAY).toISOString().slice(0,10);
+const dow=k=>new Date(k+'T00:00:00Z').getUTCDay();
+const diffDays=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/DAY);
+const civil=ms=>new Date(ms+3*HR).toISOString().slice(0,10); /* التاريخ المدني بتوقيت الرياض */
+const _fj={};let _co=null,_pa=null;
+function fajr(k){
+  if(_fj[k]==null){
+    if(!_co){_co=new adhan.Coordinates(26.4207,50.0888);_pa=adhan.CalculationMethod.UmmAlQura()}
+    const [y,m,d]=k.split('-').map(Number);
+    _fj[k]=new adhan.PrayerTimes(_co,new Date(y,m-1,d),_pa).fajr.getTime();
+  }
+  return _fj[k];
+}
+const cutoff=k=>fajr(k)+GRACE;                 /* بداية يوم k */
+const dayEnd=k=>cutoff(addDays(k,1));          /* نهاية يوم k */
+function dayKey(ms){const c=civil(ms);return ms<cutoff(c)?addDays(c,-1):c}
+const weekStart=k=>addDays(k,-dow(k));         /* الأسبوع يبدأ الأحد */
+const timePts=m=>Math.min(TIME_MAX,Math.floor(m/TIME_STEP));
+const periodLo=(p,today)=>p==='week'?weekStart(today):today.slice(0,7)+'-01';
+const REQ=['ok','ex','no','miss'];
+
+/* D = {cfg:{minGoal,rest:[{from,dow}],extra:[days]}, students:[{id,name,goal,since,archived,...}],
+        checkins:{sid:{day:{minutes,goal,level,stage,excuseType,excuse}}}, stages:{sid:[{from,l,s}]}} */
+function makeEngine(D){
+  const cfg=D.cfg;
+  const list=D.students.map(s=>({...s,goal:Math.max(s.goal,cfg.minGoal)}));
+  const byId={};list.forEach(s=>byId[s.id]=s);
+  const all=()=>list, active=()=>list.filter(s=>!s.archived), stu=id=>byId[id];
+  function isRest(k){let d=6;for(const r of cfg.rest){if(r.from<=k)d=r.dow}return dow(k)===d||cfg.extra.includes(k)}
+  const rec=(sid,k)=>(D.checkins[sid]&&D.checkins[sid][k])||null;
+  function status(sid,k,today){
+    if(k>today)return 'future';
+    const s=stu(sid);if(!s||k<s.since)return 'na';
+    if(isRest(k))return 'rest';
+    const r=rec(sid,k);
+    if(r)return r.minutes>=r.goal?'ok':r.excuseType==='excuse'?'ex':'no';
+    return k===today?'open':'miss';
+  }
+  function calc(sid,today){
+    const s=stu(sid);let cur=0,best=0,total=0;const pts={},parts={};
+    for(let k=s.since;k<=today;k=addDays(k,1)){
+      const st=status(sid,k,today);
+      if(st==='rest'||st==='open'||st==='na')continue;
+      if(st==='ok'){
+        cur++;best=Math.max(best,cur);
+        const r=rec(sid,k),b=Math.min(cur-1,BONUS_MAX),t=timePts(r.minutes),p=BASE+b+t;
+        pts[k]=p;parts[k]={base:BASE,bonus:b,time:t,day:cur};total+=p;
+      }else{cur=0;pts[k]=0}
+    }
+    return{pts,parts,cur,best,total};
+  }
+  const sumPts=(c,lo,hi)=>{let p=0;for(const k in c.pts)if(k>=lo&&k<=hi)p+=c.pts[k];return p};
+  function board(p,today){
+    const lo=periodLo(p,today);
+    const rows=active().map(s=>{const c=calc(s.id,today);return{s,p:sumPts(c,lo,today),cur:c.cur}});
+    rows.sort((a,b)=>b.p-a.p||b.cur-a.cur||a.s.name.localeCompare(b.s.name,'ar'));
+    rows.forEach((r,i)=>r.rank=i+1);
+    return rows;
+  }
+  function stageAt(sid,k){
+    let e=null;for(const x of (D.stages[sid]||[])){if(x.from<=k)e=x}
+    return e?{l:e.l,s:e.s}:{l:1,s:1};
+  }
+  function missRun(sid,today){
+    let n=0;
+    for(let k=today,i=0;i<400;i++,k=addDays(k,-1)){
+      const st=status(sid,k,today);
+      if(st==='rest'||st==='open'||st==='future')continue;
+      if(st==='ok'||st==='na')break;
+      n++;
+    }
+    return n;
+  }
+  return{all,active,stu,isRest,rec,status,calc,sumPts,board,stageAt,missRun};
+}
+
 'use strict';
 /* ================= أدوات ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const DAY=864e5,HR=36e5;
-/* للاختبار فقط: ?t=2026-11-17T01:30:00+03:00 يثبّت الوقت */
+/* الوقت: نعتمد ساعة الخادم. ?t=... للاختبار المحلي فقط (يتجاهله الخادم الحقيقي) */
 const _fx=(()=>{try{const t=new URLSearchParams(location.search).get('t');return t?Date.parse(t):null}catch(e){return null}})();
-const _t0=Date.now();
-const now=()=>_fx!=null?_fx+(Date.now()-_t0):Date.now();
-const addDays=(k,n)=>new Date(Date.parse(k+'T00:00:00Z')+n*DAY).toISOString().slice(0,10);
-const dow=k=>new Date(k+'T00:00:00Z').getUTCDay();
-const diffDays=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/DAY);
+const _t0=Date.now();let SKEW=0;
+const now=()=>_fx!=null?_fx+(Date.now()-_t0):Date.now()+SKEW;
 const fmtDay=(k,o)=>new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'UTC',...o}).format(new Date(k+'T00:00:00Z'));
 const fmtTime=ms=>new Intl.DateTimeFormat('ar-SA-u-nu-latn',{timeZone:'Asia/Riyadh',hour:'numeric',minute:'2-digit',hour12:true}).format(new Date(ms));
 const hrs=h=>h==1?'ساعة':h==2?'ساعتان':h<=10?h+' ساعات':h+' ساعة';
@@ -273,125 +350,40 @@ const DOW_AR=['الأحد','الاثنين','الثلاثاء','الأربعاء
 const DOW_SH=['أحد','اثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
 const stageName=(l,s)=>`المستوى ${LV[l-1]}، المرحلة ${ST[s-1]}`;
 const digits=s=>String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g,'');
-function hash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;return (h>>>0)/4294967296}
-
-/* ================= الوقت: اليوم ينتهي بعد ساعتين من أذان الفجر في الدمام ================= */
-const COORD=new adhan.Coordinates(26.4207,50.0888);
-const PARAMS=adhan.CalculationMethod.UmmAlQura();
-const GRACE=2*HR;
-const _fj={};
-const civil=ms=>new Date(ms+3*HR).toISOString().slice(0,10); /* التاريخ المدني بتوقيت الرياض */
-function fajr(k){
-  if(_fj[k]==null){const [y,m,d]=k.split('-').map(Number);_fj[k]=new adhan.PrayerTimes(COORD,new Date(y,m-1,d),PARAMS).fajr.getTime()}
-  return _fj[k];
-}
-const cutoff=k=>fajr(k)+GRACE;                 /* بداية يوم k */
-const dayEnd=k=>cutoff(addDays(k,1));          /* نهاية يوم k */
-function dayKey(ms){const c=civil(ms);return ms<cutoff(c)?addDays(c,-1):c}
-const weekStart=k=>addDays(k,-dow(k));         /* الأسبوع يبدأ الأحد */
-
-/* ================= بيانات تجريبية ================= */
-const NAMES=['صالح','عبدالله','فهد','سلطان','تركي','ماجد','خالد','نايف','بندر','محمد','يوسف','عمر'];
-const GOALS=[60,90,60,120,45,60,90,60,30,120,60,90];
-const PACE=[10,14,18,8,24,12,16,20,30,10,14,18];
-const REL=[.8,.7,.6,.85,.45,.75,.65,.55,.35,.8,.7,.6];
-const EX=['مرض خفيف','ظرف عائلي طارئ','اختبار في مادة أخرى','سفر','انقطاع الكهرباء والإنترنت','مناوبة عمل إضافية'];
-const SEED=NAMES.map((n,i)=>({id:'s'+(i+1),name:n,code:String(100000+Math.floor(hash('c'+i)*899999)),goal:GOALS[i],pace:PACE[i],rel:REL[i]}));
-const MENTOR_CODE='900900';
-const WIN=60; /* أيام السجل التجريبي */
-function seedRec(st,k){
-  const today=dayKey(now()),n=diffDays(today,k);
-  if(n<0||n>WIN-1||isRest(k))return null;
-  const u=hash(st.id+'o'+k);
-  const kind=u<st.rel?'ok':u<st.rel+(1-st.rel)*.55?'bad':'miss';
-  if(kind==='miss')return null;
-  if(n===0&&hash(st.id+'t'+k)>.55)return null;
-  const idx=Math.max(0,Math.min(8,Math.floor((WIN-1-n)/st.pace)));
-  const l=Math.floor(idx/3)+1,s=idx%3+1,g=st.goal;
-  if(kind==='ok')return{level:l,stage:s,minutes:g+Math.floor(hash(st.id+'m'+k)*6)*10,goal:g,excuseType:null,excuse:''};
-  const m=Math.floor(hash(st.id+'m'+k)*(g/10))*5,ex=hash(st.id+'e'+k)<.5;
-  return{level:l,stage:s,minutes:m,goal:g,excuseType:ex?'excuse':'none',excuse:ex?EX[Math.floor(hash(st.id+'x'+k)*EX.length)]:''};
-}
-
-/* ================= الحالة المحفوظة (في متصفحك فقط) ================= */
-const LS='binaa-demo-v2';
-let S=(()=>{try{return JSON.parse(localStorage.getItem(LS))}catch(e){return null}})()||{};
-S.ov=S.ov||{};S.stage=S.stage||{};S.goals=S.goals||{};S.goalAt=S.goalAt||{};S.codes=S.codes||{};S.extra=S.extra||[];S.arch=S.arch||{};S.del=S.del||{};S.session=S.session||null;
-S.cfg=S.cfg||{};S.cfg.minGoal=S.cfg.minGoal||30;S.cfg.rest=S.cfg.rest||[{from:'0000-00-00',dow:6}];S.cfg.extra=S.cfg.extra||[];
-let _all=null;
-const persist=()=>{_all=null;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}};
-const all=()=>_all||(_all=[...SEED,...S.extra].filter(s=>!S.del[s.id]).map(s=>({...s,goal:Math.max(S.goals[s.id]??s.goal,S.cfg.minGoal),code:S.codes[s.id]??s.code,archived:!!S.arch[s.id]})));
-const active=()=>all().filter(s=>!s.archived);
-const stu=id=>all().find(s=>s.id===id);
-const since=s=>s.since||addDays(dayKey(now()),-(WIN-1));
-function isRest(k){let d=6;for(const r of S.cfg.rest){if(r.from<=k)d=r.dow}return dow(k)===d||S.cfg.extra.includes(k)}
-function rec(sid,k){
-  const o=S.ov[sid]&&S.ov[sid][k];if(o)return o;
-  const st=SEED.find(x=>x.id===sid);return st?seedRec(st,k):null;
-}
-function status(sid,k,today){
-  if(k>today)return 'future';
-  const s=stu(sid);if(!s||k<since(s))return 'na';
-  if(isRest(k))return 'rest';
-  const r=rec(sid,k);
-  if(r)return r.minutes>=r.goal?'ok':r.excuseType==='excuse'?'ex':'no';
-  return k===today?'open':'miss';
-}
-const STAT={ok:{t:'أنجز',g:'✓',c:'ok'},ex:{t:'لم ينجز (بعذر)',g:'ع',c:'ex'},no:{t:'لم ينجز (بلا عذر)',g:'✕',c:'no'},miss:{t:'لم يسجّل',g:'–',c:'miss'},open:{t:'لم يسجّل بعد',g:'…',c:'open'},rest:{t:'راحة',g:'ر',c:'rest'},future:{t:'',g:'',c:'fut'},na:{t:'',g:'',c:'na'}};
-const REQ=['ok','ex','no','miss'];
-
-/* ================= النقاط والسلسلة ================= */
-const BASE=10,BONUS_MAX=13,TIME_STEP=30,TIME_MAX=8;
-const timePts=m=>Math.min(TIME_MAX,Math.floor(m/TIME_STEP));
-function calc(sid,today){
-  const s=stu(sid);let cur=0,best=0,total=0;const pts={},parts={};
-  for(let k=since(s);k<=today;k=addDays(k,1)){
-    const st=status(sid,k,today);
-    if(st==='rest'||st==='open'||st==='na')continue;
-    if(st==='ok'){
-      cur++;best=Math.max(best,cur);
-      const r=rec(sid,k),b=Math.min(cur-1,BONUS_MAX),t=timePts(r.minutes),p=BASE+b+t;
-      pts[k]=p;parts[k]={base:BASE,bonus:b,time:t,day:cur};total+=p;
-    }else{cur=0;pts[k]=0}
-  }
-  return{pts,parts,cur,best,total};
-}
-const sumPts=(c,lo,hi)=>{let p=0;for(const k in c.pts)if(k>=lo&&k<=hi)p+=c.pts[k];return p};
-const periodLo=(p,today)=>p==='week'?weekStart(today):today.slice(0,7)+'-01';
-function board(p,today){
-  const lo=periodLo(p,today);
-  const rows=active().map(s=>{const c=calc(s.id,today);return{s,p:sumPts(c,lo,today),cur:c.cur}});
-  rows.sort((a,b)=>b.p-a.p||b.cur-a.cur||a.s.name.localeCompare(b.s.name,'ar'));
-  rows.forEach((r,i)=>r.rank=i+1);
-  return rows;
-}
-/* المستوى والمرحلة يحددهما المشرف: سجل التغييرات في S.stage، وإن لم يوجد فآخر تسجيل */
-function stageAt(sid,k){
-  let e=null;for(const x of (S.stage[sid]||[])){if(x.from<=k)e=x}
-  if(e)return{l:e.l,s:e.s};
-  for(let i=0;i<=WIN;i++){const r=rec(sid,addDays(k,-i));if(r)return{l:r.level,s:r.stage}}
-  return{l:1,s:1};
-}
+/* ================= البيانات من الخادم ================= */
+let D=null,E=null;
+const all=()=>E.all(),active=()=>E.active(),stu=id=>E.stu(id),isRest=k=>E.isRest(k),rec=(s,k)=>E.rec(s,k),status=(s,k,t)=>E.status(s,k,t),calc=(s,t)=>E.calc(s,t),sumPts=(c,a,b)=>E.sumPts(c,a,b),stageAt=(s,k)=>E.stageAt(s,k),missRun=(s,t)=>E.missRun(s,t);
 const curPos=(sid,today)=>stageAt(sid,today);
+const MYID=()=>D.students[0].id;
 const stageLabel=(sid,k)=>{const q=stageAt(sid,k);return stageName(q.l,q.s)};
+const STAT={ok:{t:'أنجز',g:'✓',c:'ok'},ex:{t:'لم ينجز (بعذر)',g:'ع',c:'ex'},no:{t:'لم ينجز (بلا عذر)',g:'✕',c:'no'},miss:{t:'لم يسجّل',g:'–',c:'miss'},open:{t:'لم يسجّل بعد',g:'…',c:'open'},rest:{t:'راحة',g:'ر',c:'rest'},future:{t:'',g:'',c:'fut'},na:{t:'',g:'',c:'na'}};
 function building(l,s,size){
   const pos=(l-1)*3+(s-1);let h='';
   for(let lv=3;lv>=1;lv--){h+='<div class="fl">';for(let st=1;st<=3;st++){const i=(lv-1)*3+st-1;h+=`<i class="${i<pos?'d':i===pos?'c':''}"></i>`}h+='</div>'}
   return `<div class="bld ${size||''}" role="img" aria-label="${stageName(l,s)}">${h}</div>`;
 }
-function missRun(sid,today){ /* أيام متتالية بلا إنجاز من آخر يوم مغلق */
-  let n=0;
-  for(let k=today,i=0;i<WIN;i++,k=addDays(k,-1)){
-    const st=status(sid,k,today);
-    if(st==='rest'||st==='open'||st==='future')continue;
-    if(st==='ok'||st==='na')break;
-    n++;
+class ApiErr extends Error{constructor(s,m){super(m);this.status=s}}
+async function api(method,path,body){
+  const h={'Content-Type':'application/json'};if(_fx!=null)h['X-Test-Now']=String(now());
+  let r;
+  try{r=await fetch(path,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body),credentials:'same-origin'})}
+  catch(e){throw new ApiErr(0,'تعذّر الاتصال بالإنترنت. حاول مرة أخرى.')}
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok){
+    if(r.status===401&&path!=='/api/login'){D=null;E=null;renderLogin(V.boot?'':'انتهت الجلسة. سجّل الدخول من جديد.')}
+    throw new ApiErr(r.status,(j&&j.error)||'حدث خطأ. حاول مرة أخرى.');
   }
-  return n;
+  return j;
+}
+async function load(){const d=await api('GET','/api/state');D=d;E=makeEngine(d);SKEW=d.now-Date.now();return d}
+/* ينفّذ إجراءً على الخادم ثم يحدّث اللقطة ويعيد الرسم */
+async function act(method,path,body,okMsg,errId){
+  try{const r=await api(method,path,body);await load();if(V.tab)renderView();if(okMsg)toast(okMsg);return r}
+  catch(e){if(e.status===401)return null;if(errId&&$('#'+errId))$('#'+errId).textContent=e.message;else toast(e.message);return null}
 }
 
 /* ================= العرض ================= */
-const V={tab:'today',editing:false,lb:'week',sort:'attn',cdel:null,d:{sid:null,preset:30,from:'',to:''}};
+const V={boot:true,tab:'today',editing:false,lb:'week',sort:'attn',cdel:null,d:{sid:null,preset:30,from:'',to:''}};
 const toast=m=>{const t=$('#toast');t.firstElementChild.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),2600)};
 const openModal=h=>{$('#dbody').innerHTML=h;const d=$('#dlg');if(!d.open)d.showModal()};
 const legend=()=>['ok','ex','no','miss','rest'].map(x=>`<span class="chip ${x}">${STAT[x].g} ${STAT[x].t}</span>`).join('');
@@ -399,42 +391,29 @@ const legend=()=>['ok','ex','no','miss','rest'].map(x=>`<span class="chip ${x}">
 function renderLogin(msg){
   let b='';
   for(let lv=3;lv>=1;lv--){b+='<div>';for(let s=1;s<=3;s++){const i=(lv-1)*3+s-1;b+=`<i style="--d:${i*80}ms"></i>`}b+='</div>'}
-  const first=SEED[0];
   $('#app').innerHTML=`<main class="login">
     <div class="bricks" aria-hidden="true">${b}</div>
     <h1>بناء</h1>
     <p class="muted">سجّل إنجازك كل يوم، وابنِ مستواك مرحلةً بعد مرحلة.</p>
     <form id="lf" class="card" novalidate>
       <label for="code" style="font-weight:700">رمز الدخول</label>
-      <input id="code" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••••" aria-describedby="le">
+      <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" dir="ltr" style="text-align:center;letter-spacing:.15em;text-transform:uppercase" placeholder="XXXX-XXXX" aria-describedby="le">
       <p class="err" id="le" role="alert">${esc(msg||'')}</p>
       <button class="btn pri" type="submit">دخول</button>
-    </form>
-    <section class="demo card" aria-label="نسخة تجريبية">
-      <h3>نسخة تجريبية</h3>
-      <p class="muted sm">الطلاب والبيانات وهمية، وما تسجّله يُحفظ في هذا المتصفح فقط.</p>
-      <p class="sm">رمز ${esc(first.name)}: <code>${first.code}</code><br>رمز المشرف: <code>${MENTOR_CODE}</code></p>
-      <div class="row"><button class="btn sec" data-act="demo" data-code="${first.code}">دخول كطالب (${esc(first.name)})</button><button class="btn sec" data-act="demo" data-code="${MENTOR_CODE}">دخول كمشرف</button></div>
-    </section></main>`;
+      <p class="muted sm">الرمز من 8 حروف وأرقام، يعطيك إياه المشرف.</p>
+    </form></main>`;
 }
-function login(raw){
-  const c=digits(raw);
-  if(c===MENTOR_CODE){S.session={role:'mentor'}}
-  else{
-    const s=all().find(x=>x.code===c);
-    if(!c||!s)return renderLogin('الرمز غير صحيح. تأكد من الأرقام أو اطلب رمزًا جديدًا من المشرف.');
-    if(s.archived)return renderLogin('هذا الحساب مؤرشف. تواصل مع المشرف.');
-    S.session={role:'student',id:s.id};
-  }
-  persist();V.tab=S.session.role==='mentor'?'home':'today';renderApp();
+async function doLogin(raw){
+  const le=$('#le'),btn=$('#lf button');btn.disabled=true;
+  try{await api('POST','/api/login',{code:raw});await load();V.boot=false;V.tab=D.role==='mentor'?'home':'today';renderApp()}
+  catch(e){le.textContent=e.message;btn.disabled=false}
 }
 function renderApp(){
-  const me=S.session;if(!me)return renderLogin();
-  if(me.role==='student'){const s=stu(me.id);if(!s||s.archived){S.session=null;persist();return renderLogin()}}
-  const isM=me.role==='mentor';
+  if(!D)return renderLogin();
+  const isM=D.role==='mentor';
   const tabs=isM?[['home','نظرة سريعة'],['stu','متابعة طالب'],['mgr','الإدارة']]:[['today','اليوم'],['lb','الأوائل'],['me','سجلي']];
   if(!tabs.some(t=>t[0]===V.tab))V.tab=tabs[0][0];
-  $('#app').innerHTML=`<header class="top"><div class="bar wrap"><span class="logo"><i></i>بناء</span><span class="muted">${isM?'المشرف':esc(stu(me.id).name)}</span><button class="lnk" data-act="out">خروج</button></div></header>
+  $('#app').innerHTML=`<header class="top"><div class="bar wrap"><span class="logo"><i></i>بناء</span><span class="muted">${isM?'المشرف':esc(D.students[0].name)}</span><button class="lnk" data-act="out">خروج</button></div></header>
   <nav class="tabs" aria-label="الأقسام">${tabs.map(t=>`<button data-act="tab" data-tab="${t[0]}" ${t[0]===V.tab?'aria-current="page"':''}>${t[1]}</button>`).join('')}</nav>
   <main class="wrap" id="view" style="padding-top:20px"></main>`;
   renderView();
@@ -451,7 +430,7 @@ function countdownText(today){
   return `ينتهي تسجيل هذا اليوم عند ${fmtTime(end)}، بعد ساعتين من أذان الفجر، ويتبقى ${fmtMin(m)}`;
 }
 function viewToday(){
-  const sid=S.session.id,s=stu(sid),t=now(),today=dayKey(t),c=civil(t);
+  const sid=MYID(),s=stu(sid),t=now(),today=dayKey(t),c=civil(t);
   const inGrace=today!==c,rest=isRest(today),r=rec(sid,today),pos=curPos(sid,today),cc=calc(sid,today);
   const wk=sumPts(cc,weekStart(today),today),mo=sumPts(cc,today.slice(0,7)+'-01',today);
   let body;
@@ -512,7 +491,7 @@ function formHTML(p){
 function formMinutes(f){return (parseInt(f.h.value)||0)*60+(parseInt(f.m.value)||0)}
 function syncForm(){
   const f=$('#cf');if(!f)return;
-  const g=stu(S.session.id).goal,min=formMinutes(f),ok=min>=g,mode=f.mode.value;
+  const g=stu(MYID()).goal,min=formMinutes(f),ok=min>=g,mode=f.mode.value;
   let v;
   if(ok)v=`<b>سيُحسب إنجازًا.</b> وقتك ${fmtMin(min)} وإنجازك اليومي ${fmtMin(g)}.`;
   else if(mode==='done')v=`<b>لن يُحسب إنجازًا.</b> وقتك ${fmtMin(min)} أقل من إنجازك اليومي ${fmtMin(g)}. اذكر السبب، وستبدأ السلسلة من جديد.`;
@@ -521,8 +500,8 @@ function syncForm(){
   $('#why').hidden=ok;
   f.txt.hidden=f.ex.value!=='excuse';
 }
-function submitForm(f){
-  const sid=S.session.id,s=stu(sid),k=dayKey(now()),min=formMinutes(f),ok=min>=s.goal,pos=stageAt(sid,k);
+async function submitForm(f){
+  const s=stu(MYID()),k=dayKey(now()),min=formMinutes(f),ok=min>=s.goal;
   const err=m=>{$('#fe').textContent=m;return false};
   if(isRest(k))return err('اليوم راحة ولا يوجد تسجيل.');
   if(min>16*60)return err('الوقت أكبر من 16 ساعة. راجع الساعات والدقائق.');
@@ -532,21 +511,21 @@ function submitForm(f){
     if(!exT)return err('اختر: بدون عذر، أو لدي عذر.');
     if(exT==='excuse'){exX=f.txt.value.trim();if(!exX)return err('اكتب عذرك في الخانة.')}
   }
-  (S.ov[sid]=S.ov[sid]||{})[k]={level:pos.l,stage:pos.s,minutes:min,goal:s.goal,excuseType:exT,excuse:exX,ts:now()};
-  persist();V.editing=false;renderView();
-  toast('تم التسجيل');
+  const b=f.querySelector('button[type=submit]');b.disabled=true;
+  V.editing=false;
+  const r=await act('POST','/api/checkin',{minutes:min,excuseType:exT,excuse:exX},'تم التسجيل','fe');
+  if(!r){V.editing=true;b.disabled=false}
 }
 
 /* ---------- الطالب: الأوائل ---------- */
 function viewLB(){
-  const today=dayKey(now()),sid=S.session.id,p=V.lb;
-  const rows=board(p,today),top=rows.filter(r=>r.p>0).slice(0,5),me=rows.find(r=>r.s.id===sid);
+  const today=dayKey(now()),p=V.lb,L=D.lb[p],top=L.top,me=L.me;
   const lo=periodLo(p,today);
   const title=p==='week'?'أوائل الأسبوع':'أوائل شهر '+fmtDay(lo,{month:'long'});
-  const list=top.length?`<ol class="lb">${top.map(r=>`<li class="${r.s.id===sid?'me':''}"><span class="rk">${r.rank}</span><div class="nm">${esc(r.s.name)}<small>سلسلة ${dys(r.cur)}</small></div><span class="pt">${r.p}<small>نقطة</small></span></li>`).join('')}</ol>`:'<p class="muted">لا توجد نقاط في هذه الفترة بعد. كن أول من يسجّل إنجازًا.</p>';
+  const list=top.length?`<ol class="lb">${top.map(r=>`<li class="${r.me?'me':''}"><span class="rk">${r.rank}</span><div class="nm">${esc(r.name)}<small>سلسلة ${dys(r.cur)}</small></div><span class="pt">${r.p}<small>نقطة</small></span></li>`).join('')}</ol>`:'<p class="muted">لا توجد نقاط في هذه الفترة بعد. كن أول من يسجّل إنجازًا.</p>';
   let mine='';
-  if(me&&!top.some(r=>r.s.id===sid)){
-    mine=me.p>0?`<div class="card"><b>ترتيبك: ${me.rank} من ${rows.length}</b><p class="muted sm">نقاطك ${me.p}، وسلسلتك ${dys(me.cur)}. سجّل كل يوم لتصعد.</p></div>`
+  if(me&&!top.some(r=>r.me)){
+    mine=me.p>0?`<div class="card"><b>ترتيبك: ${me.rank} من ${me.total}</b><p class="muted sm">نقاطك ${me.p}، وسلسلتك ${dys(me.cur)}. سجّل كل يوم لتصعد.</p></div>`
                :`<div class="card"><b>لم تحصل على نقاط في هذه الفترة بعد</b><p class="muted sm">أنجز إنجازك اليومي وسجّله لتبدأ.</p></div>`;
   }
   return `<div class="stack"><div><h2>${title}</h2><p class="muted sm">الترتيب بالنقاط، ويعتمد على الالتزام اليومي وليس على مستواك أو مرحلتك.</p></div>
@@ -561,7 +540,7 @@ const howPoints=()=>`<details class="card"><summary>كيف تُحسب النقا
 
 /* ---------- الطالب: سجلي ---------- */
 function viewMe(){
-  const sid=S.session.id,today=dayKey(now()),cc=calc(sid,today);
+  const sid=MYID(),today=dayKey(now()),cc=calc(sid,today);
   const ws=weekStart(today),start=addDays(ws,-28);
   let cells='';
   for(let i=0;i<35;i++){
@@ -623,7 +602,7 @@ function rangeOf(){
   return{from,to};
 }
 function daysOf(sid,from,to){
-  const today=dayKey(now()),s=stu(sid),lo=from<since(s)?since(s):from,out=[];
+  const today=dayKey(now()),s=stu(sid),lo=from<s.since?s.since:from,out=[];
   const c=calc(sid,today);
   for(let k=lo;k<=to;k=addDays(k,1)){const st=status(sid,k,today);if(st==='na'||st==='future')continue;out.push({k,st,r:rec(sid,k),p:c.pts[k]})}
   return out;
@@ -705,22 +684,21 @@ function downloadCSV(name,text){
 }
 
 /* ---------- المشرف: الإدارة ---------- */
-function newCode(){let c;do{c=String(100000+Math.floor(Math.random()*899999))}while(all().some(s=>s.code===c)||c===MENTOR_CODE);return c}
-function currentRestDow(){let d=6;for(const r of S.cfg.rest)d=r.dow;return d}
+function currentRestDow(){let d=6;for(const r of D.cfg.rest)d=r.dow;return d}
 function viewMgr(){
   const A=all().filter(s=>!s.archived),R=all().filter(s=>s.archived);
-  const rows=A.map(s=>`<tr><td>${esc(s.name)}</td><td><code>${s.code}</code></td><td>${fmtMin(s.goal)}</td><td>${stageLabel(s.id,dayKey(now()))}</td><td><div class="row"><button class="btn sec sm" data-act="newcode" data-sid="${s.id}">رمز جديد</button><button class="btn sec sm" data-act="arch" data-sid="${s.id}">أرشفة</button></div></td></tr>`).join('');
+  const rows=A.map(s=>`<tr><td>${esc(s.name)}</td><td>${fmtMin(s.goal)}</td><td>${stageLabel(s.id,dayKey(now()))}</td><td><div class="row"><button class="btn sec sm" data-act="newcode" data-sid="${s.id}">رمز جديد</button><button class="btn sec sm" data-act="arch" data-sid="${s.id}">أرشفة</button></div></td></tr>`).join('');
   const arows=R.map(s=>`<tr><td>${esc(s.name)}</td><td><div class="row"><button class="btn sec sm" data-act="restore" data-sid="${s.id}">استعادة</button><button class="btn sm dng" data-act="delperm" data-sid="${s.id}">${V.cdel===s.id?'تأكيد الحذف النهائي':'حذف نهائي'}</button></div></td></tr>`).join('');
-  const xr=[...S.cfg.extra].sort().map(k=>`<li><span>${fmtDay(k,{weekday:'long',day:'numeric',month:'long'})}</span><button data-act="delrest" data-day="${k}" aria-label="إزالة الإجازة">✕</button></li>`).join('');
+  const xr=[...D.cfg.extra].sort().map(k=>`<li><span>${fmtDay(k,{weekday:'long',day:'numeric',month:'long'})}</span><button data-act="delrest" data-day="${k}" aria-label="إزالة الإجازة">✕</button></li>`).join('');
   return `<div class="stack"><div><h2>الإدارة</h2></div>
-    <div class="card mgr stack"><h3>الطلاب ورموز الدخول</h3>
-      <div class="tw" style="border:0"><table><thead><tr><th>الاسم</th><th>الرمز</th><th>إنجازه اليومي</th><th>موضعه</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-      <form id="af" class="addrow" novalidate><input id="an" type="text" placeholder="اسم الطالب الجديد" aria-label="اسم الطالب الجديد" maxlength="30"><input id="ag" type="number" min="${S.cfg.minGoal}" max="720" value="60" aria-label="الإنجاز اليومي بالدقائق"><button class="btn pri" type="submit">إضافة طالب</button></form>
-      <p class="muted sm">الإنجاز اليومي بالدقائق. أعطِ كل طالب رمزه مباشرة، والرمز يظهر هنا للمشرف فقط.</p><p class="err" id="ae" role="alert"></p></div>
+    <div class="card mgr stack"><h3>الطلاب</h3>
+      <div class="tw" style="border:0"><table><thead><tr><th>الاسم</th><th>إنجازه اليومي</th><th>موضعه</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <form id="af" class="addrow" novalidate><input id="an" type="text" placeholder="اسم الطالب الجديد" aria-label="اسم الطالب الجديد" maxlength="30"><input id="ag" type="number" min="${D.cfg.minGoal}" max="720" value="60" aria-label="الإنجاز اليومي بالدقائق"><button class="btn pri" type="submit">إضافة طالب</button></form>
+      <p class="muted sm">الإنجاز اليومي بالدقائق. عند الإضافة أو «رمز جديد» يظهر الرمز مرة واحدة فقط، فانسخه وأعطه للطالب.</p><p class="err" id="ae" role="alert"></p></div>
     <div class="card stack"><h3>الإعدادات</h3>
       <label class="fld" for="rd">يوم الراحة الأسبوعي<select id="rd">${DOW_AR.map((d,i)=>`<option value="${i}" ${i===currentRestDow()?'selected':''}>${d}</option>`).join('')}</select></label>
       <p class="muted sm">لا يوجد تسجيل في يوم الراحة، ولا يكسر السلسلة ولا يزيدها. التغيير يسري من اليوم ولا يغيّر الأيام السابقة.</p>
-      <form id="mf" class="addrow" novalidate><label class="fld" for="mg" style="flex:1">الحد الأدنى للإنجاز اليومي (بالدقائق)<input id="mg" type="number" min="15" max="180" value="${S.cfg.minGoal}"></label><button class="btn sec" type="submit" style="align-self:end">حفظ</button></form>
+      <form id="mf" class="addrow" novalidate><label class="fld" for="mg" style="flex:1">الحد الأدنى للإنجاز اليومي (بالدقائق)<input id="mg" type="number" min="15" max="180" value="${D.cfg.minGoal}"></label><button class="btn sec" type="submit" style="align-self:end">حفظ</button></form>
       <div class="stack"><b>أيام إجازة استثنائية</b>
         ${xr?`<ul class="xl">${xr}</ul>`:'<p class="muted sm">لا توجد. أضف يومًا مثل العيد أو فترة الاختبارات.</p>'}
         <form id="xf" class="addrow" novalidate><input id="xd" type="date" aria-label="تاريخ الإجازة" style="flex:1;min-width:150px"><button class="btn sec" type="submit">إضافة يوم إجازة</button></form></div></div>
@@ -736,8 +714,8 @@ function dayDetail(sid,k,withPts){
     :st==='miss'?'<p>لم يسجّل في هذا اليوم، ويُحسب بلا إنجاز.</p>':st==='rest'?'<p>يوم راحة، لا تسجيل فيه ولا يؤثر على السلسلة.</p>':'<p>لم يسجّل بعد، والتسجيل مفتوح حتى نهاية اليوم.</p>'}`;
 }
 function goalModal(){
-  const s=stu(S.session.id),today=dayKey(now()),last=S.goalAt[s.id],wait=last?7-diffDays(today,last):0;
-  return `<form id="gf" class="stack" novalidate><h3>إنجازي اليومي</h3><p class="muted sm">الحد الأدنى الذي تلتزم به كل يوم، ولا يقل عن ${fmtMin(S.cfg.minGoal)}. يمكنك تغييره مرة كل أسبوع، والتغيير يسري على تسجيلاتك القادمة.</p>
+  const s=stu(MYID()),today=dayKey(now()),last=s.goalAt,wait=last?7-diffDays(today,last):0;
+  return `<form id="gf" class="stack" novalidate><h3>إنجازي اليومي</h3><p class="muted sm">الحد الأدنى الذي تلتزم به كل يوم، ولا يقل عن ${fmtMin(D.cfg.minGoal)}. يمكنك تغييره مرة كل أسبوع، والتغيير يسري على تسجيلاتك القادمة.</p>
     ${wait>0?`<p class="banner">تغيّر هدفك مؤخرًا. يمكنك تغييره بعد ${dys(wait)}.</p>`:''}
     <fieldset class="time"><legend>الوقت</legend><label for="gh">ساعات<input id="gh" name="h" type="number" min="0" max="12" inputmode="numeric" value="${Math.floor(s.goal/60)}"></label>
     <label for="gm">دقائق<input id="gm" name="m" type="number" min="0" max="59" inputmode="numeric" value="${s.goal%60}"></label></fieldset>
@@ -745,62 +723,67 @@ function goalModal(){
 }
 
 /* ================= الأحداث ================= */
-document.addEventListener('click',e=>{
+const codeModal=(name,code,title)=>{
+  const g=code.slice(0,4)+'-'+code.slice(4);
+  openModal(`<h3>${title}</h3><p class="muted sm">رمز ${esc(name)}. يظهر مرة واحدة فقط، فانسخه الآن وأعطه للطالب.</p>
+    <p class="codebox" dir="ltr" id="cval">${g}</p><div class="row"><button class="btn pri" data-act="copy" data-v="${g}">نسخ الرمز</button></div>`);
+};
+document.addEventListener('click',async e=>{
   const t=e.target.closest('[data-act]');
   if(!t){if(e.target===$('#dlg'))$('#dlg').close();return}
   const a=t.dataset.act,sid=t.dataset.sid;
   if(a==='tab'){V.tab=t.dataset.tab;V.editing=false;V.cdel=null;renderApp()}
-  else if(a==='out'){S.session=null;persist();renderLogin()}
-  else if(a==='demo'){login(t.dataset.code)}
+  else if(a==='out'){try{await api('POST','/api/logout',{})}catch(e){}D=null;E=null;renderLogin()}
   else if(a==='edit'){V.editing=true;renderView()}
   else if(a==='goal'){openModal(goalModal())}
   else if(a==='lb'){V.lb=t.dataset.p;renderView()}
-  else if(a==='mycell'){openModal(dayDetail(S.session.id,t.dataset.day,true))}
+  else if(a==='mycell'){openModal(dayDetail(MYID(),t.dataset.day,true))}
   else if(a==='sort'){V.sort=t.dataset.k;renderView()}
   else if(a==='open'){V.d.sid=sid;V.tab='stu';renderApp()}
   else if(a==='preset'){V.d.preset=t.dataset.v==='month'?'month':+t.dataset.v;renderView()}
   else if(a==='csv'){const {from,to}=rangeOf(),s=stu(V.d.sid);downloadCSV(`binaa-${s.name}-${from}-${to}.csv`,buildCSV(V.d.sid,from,to))}
   else if(a==='close'){$('#dlg').close()}
-  else if(a==='newcode'){const c=newCode();S.codes[sid]=c;persist();renderView();toast('الرمز الجديد: '+c)}
-  else if(a==='arch'){S.arch[sid]=true;persist();renderView();toast('تمت الأرشفة')}
-  else if(a==='restore'){delete S.arch[sid];persist();renderView();toast('تمت الاستعادة')}
+  else if(a==='copy'){
+    try{await navigator.clipboard.writeText(t.dataset.v);toast('تم النسخ')}
+    catch(e){const r=document.createRange();r.selectNodeContents($('#cval'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('حدّد الرمز وانسخه')}
+  }
+  else if(a==='newcode'){const r=await act('POST','/api/students/'+sid+'/code',{});if(r)codeModal(stu(sid).name,r.code,'رمز جديد')}
+  else if(a==='arch'){await act('POST','/api/students/'+sid+'/archive',{},'تمت الأرشفة')}
+  else if(a==='restore'){await act('POST','/api/students/'+sid+'/restore',{},'تمت الاستعادة')}
   else if(a==='delperm'){
     if(V.cdel!==sid){V.cdel=sid;renderView();return}
-    S.del[sid]=true;delete S.ov[sid];delete S.stage[sid];delete S.goals[sid];delete S.codes[sid];delete S.arch[sid];S.extra=S.extra.filter(x=>x.id!==sid);
-    V.cdel=null;persist();renderView();toast('تم الحذف النهائي');
+    V.cdel=null;await act('DELETE','/api/students/'+sid,undefined,'تم الحذف النهائي');
   }
-  else if(a==='delrest'){S.cfg.extra=S.cfg.extra.filter(x=>x!==t.dataset.day);persist();renderView()}
+  else if(a==='delrest'){await act('DELETE','/api/holidays/'+t.dataset.day,undefined)}
 });
-document.addEventListener('submit',e=>{
+document.addEventListener('submit',async e=>{
   e.preventDefault();const f=e.target;
-  if(f.id==='lf')login($('#code').value);
+  if(f.id==='lf')doLogin($('#code').value);
   else if(f.id==='cf')submitForm(f);
   else if(f.id==='gf'){
-    const sid=S.session.id,today=dayKey(now()),m=(parseInt(f.h.value)||0)*60+(parseInt(f.m.value)||0),last=S.goalAt[sid];
+    const sid=MYID(),today=dayKey(now()),m=(parseInt(f.h.value)||0)*60+(parseInt(f.m.value)||0),last=stu(sid).goalAt;
     if(last&&diffDays(today,last)<7){$('#ge').textContent='يمكنك تغيير إنجازك مرة كل أسبوع.';return}
-    if(m<S.cfg.minGoal){$('#ge').textContent='الحد الأدنى '+fmtMin(S.cfg.minGoal)+'.';return}
+    if(m<D.cfg.minGoal){$('#ge').textContent='الحد الأدنى '+fmtMin(D.cfg.minGoal)+'.';return}
     if(m>12*60){$('#ge').textContent='الحد الأعلى 12 ساعة.';return}
-    S.goals[sid]=m;S.goalAt[sid]=today;persist();$('#dlg').close();renderView();toast('تم الحفظ');
+    const r=await act('POST','/api/goal',{minutes:m},'تم الحفظ','ge');if(r)$('#dlg').close();
   }
   else if(f.id==='af'){
     const n=$('#an').value.trim(),g=parseInt($('#ag').value)||0;
     if(!n){$('#ae').textContent='اكتب اسم الطالب.';return}
-    if(g<S.cfg.minGoal||g>720){$('#ae').textContent='الإنجاز اليومي بين '+S.cfg.minGoal+' و720 دقيقة.';return}
-    const s={id:'x'+Date.now().toString(36),name:n,code:newCode(),goal:g,since:dayKey(now())};
-    S.extra.push(s);persist();renderView();toast('تمت الإضافة. رمز '+n+': '+s.code);
+    if(g<D.cfg.minGoal||g>720){$('#ae').textContent='الإنجاز اليومي بين '+D.cfg.minGoal+' و720 دقيقة.';return}
+    const r=await act('POST','/api/students',{name:n,goal:g},null,'ae');if(r)codeModal(n,r.code,'تمت إضافة الطالب');
   }
   else if(f.id==='stf'){
-    const sid=f.dataset.sid,l=+$('#stl').value,s=+$('#sts').value,today=dayKey(now());
-    const tl=(S.stage[sid]||[]).filter(x=>x.from!==today);tl.push({from:today,l,s});tl.sort((a,b)=>a.from<b.from?-1:1);
-    S.stage[sid]=tl;persist();renderView();toast('تم تحديث موضع '+stu(sid).name);
+    const sid=f.dataset.sid,l=+$('#stl').value,s=+$('#sts').value;
+    await act('POST','/api/students/'+sid+'/stage',{level:l,stage:s},'تم تحديث موضع '+stu(sid).name);
   }
   else if(f.id==='mf'){
     const m=parseInt($('#mg').value)||0;if(m<15||m>180){toast('الحد الأدنى بين 15 و180 دقيقة');return}
-    S.cfg.minGoal=m;persist();renderView();toast('تم الحفظ');
+    await act('POST','/api/settings',{minGoal:m},'تم الحفظ');
   }
   else if(f.id==='xf'){
     const d=$('#xd').value;if(!d)return;
-    if(!S.cfg.extra.includes(d))S.cfg.extra.push(d);persist();renderView();toast('تمت الإضافة');
+    await act('POST','/api/holidays',{day:d},'تمت الإضافة');
   }
   else if(f.id==='rf'){
     const a=$('#rfrom').value,b=$('#rto').value,today=dayKey(now());
@@ -811,30 +794,38 @@ document.addEventListener('submit',e=>{
   }
 });
 document.addEventListener('input',e=>{if(e.target.form&&e.target.form.id==='cf')syncForm()});
-document.addEventListener('change',e=>{
+document.addEventListener('change',async e=>{
   const f=e.target.form;
   if(e.target.id==='ssel'){V.d.sid=e.target.value;renderView();return}
-  if(e.target.id==='rd'){
-    const today=dayKey(now());S.cfg.rest=S.cfg.rest.filter(r=>r.from!==today);S.cfg.rest.push({from:today,dow:+e.target.value});S.cfg.rest.sort((a,b)=>a.from<b.from?-1:1);
-    persist();renderView();toast('يوم الراحة: '+DOW_AR[+e.target.value]);return;
-  }
+  if(e.target.id==='rd'){await act('POST','/api/rest',{dow:+e.target.value},'يوم الراحة: '+DOW_AR[+e.target.value]);return}
   if(!f||f.id!=='cf')return;
   if(e.target.name==='mode'){
-    const g=stu(S.session.id).goal,v=e.target.value==='done'?g:0;
+    const g=stu(MYID()).goal,v=e.target.value==='done'?g:0;
     f.h.value=Math.floor(v/60);f.m.value=v%60;
   }
   syncForm();
 });
 
-/* العدّ التنازلي، وإعادة الرسم عند تغيّر اليوم */
-let _dk=dayKey(now());
+/* العدّ التنازلي، وإعادة الرسم عند تغيّر اليوم، وتحديث البيانات من الخادم في الشاشات التي ليس فيها نموذج */
+let _dk=null;
+const busy=()=>$('#dlg').open||(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))||V.editing;
 setInterval(()=>{
+  if(!D)return;
   const k=dayKey(now());
-  if(k!==_dk){_dk=k;if(S.session&&!$('#dlg').open){V.editing=false;renderApp()}}
+  if(_dk&&k!==_dk&&!busy()){_dk=k;V.editing=false;load().then(renderApp).catch(()=>{})}
+  _dk=_dk||k;
   const cd=$('#cd');if(cd)cd.textContent=countdownText(dayKey(now()));
 },30000);
+setInterval(()=>{
+  if(!D||document.hidden||busy()||!['home','lb','me'].includes(V.tab))return;
+  load().then(renderView).catch(()=>{});
+},90000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&!busy()&&V.tab!=='today'&&V.tab!=='mgr'&&V.tab!=='stu')load().then(renderView).catch(()=>{})});
 
-S.session?renderApp():renderLogin();
+(async()=>{
+  try{await load();V.boot=false;V.tab=D.role==='mentor'?'home':'today';_dk=dayKey(now());renderApp()}
+  catch(e){V.boot=false;if(e.status===401||!D)renderLogin(e.status===0?e.message:'')}
+})();
 
 </script>
 </body>

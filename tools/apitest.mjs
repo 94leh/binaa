@@ -1,0 +1,85 @@
+const B='http://localhost:8787';let pass=0,fail=0;
+const ok=(c,m)=>{c?pass++:(fail++,console.log('FAIL',m))};
+const T=s=>String(Date.parse(s));
+class C{constructor(ip){this.ck='';this.ip=ip}
+ async r(m,p,b,t,extra={}){const h={'Content-Type':'application/json','CF-Connecting-IP':this.ip,...extra};if(this.ck)h.Cookie=this.ck;if(t)h['X-Test-Now']=T(t);
+  const res=await fetch(B+p,{method:m,headers:h,body:b===undefined?undefined:JSON.stringify(b)});const sc=res.headers.get('set-cookie');if(sc)this.ck=sc.split(';')[0].includes('=;')||sc.includes('Max-Age=0')?'':sc.split(';')[0];
+  return{s:res.status,j:await res.json().catch(()=>null)}}}
+const M=new C('1.1.1.1');
+// login
+let r=await M.r('POST','/api/login',{code:'testmntr9'});ok(r.s===200&&r.j.role==='mentor','mentor login');
+const t0='2026-11-17T12:00:00+03:00'; // Tuesday
+const names=['علي','سعد','هادي','منى','ريم','نور','باسل'];const codes={},ids={};
+for(const n of names){r=await M.r('POST','/api/students',{name:n,goal:60},t0);ok(r.s===200&&/^[A-HJKMNP-Z2-9]{8}$/.test(r.j.code),'add '+n);codes[n]=r.j.code;ids[n]=r.j.id}
+r=await M.r('POST','/api/students',{name:'x',goal:10},t0);ok(r.s===400,'goal below min rejected');
+r=await M.r('GET','/api/state',undefined,t0);ok(r.j.students.length===7&&!JSON.stringify(r.j).includes('code'),'mentor state, no codes');
+const S={};for(const n of names){S[n]=new C('2.2.2.'+names.indexOf(n));r=await S[n].r('POST','/api/login',{code:codes[n].slice(0,4)+'-'+codes[n].slice(4).toLowerCase()});ok(r.s===200&&r.j.role==='student','login '+n)}
+// checkin rules
+const A=S['علي'];
+r=await A.r('POST','/api/checkin',{minutes:30},t0);ok(r.s===400,'below goal needs excuse type');
+r=await A.r('POST','/api/checkin',{minutes:30,excuseType:'excuse',excuse:''},t0);ok(r.s===400,'excuse text required');
+r=await A.r('POST','/api/checkin',{minutes:99999},t0);ok(r.s===400,'max minutes');
+r=await A.r('POST','/api/checkin',{minutes:-5},t0);ok(r.s===400,'neg minutes');
+r=await A.r('POST','/api/checkin',{minutes:90},t0);ok(r.s===200,'ok checkin');
+// days: Tue 17 ok. Wed 18 ok, Thu 19 excuse (break), Fri 20 ok, Sat 21 rest, Sun 22 ok
+for(const [d,mins,ex] of [['2026-11-18T12:00:00+03:00',60],['2026-11-19T12:00:00+03:00',10,'excuse'],['2026-11-20T12:00:00+03:00',60],['2026-11-22T12:00:00+03:00',60]]){r=await A.r('POST','/api/checkin',ex?{minutes:mins,excuseType:'excuse',excuse:'مرض'}:{minutes:mins},d);ok(r.s===200,'ci '+d)}
+r=await A.r('POST','/api/checkin',{minutes:60},'2026-11-21T12:00:00+03:00');ok(r.s===400,'rest day rejected');
+r=await A.r('GET','/api/state',undefined,'2026-11-22T12:00:00+03:00');
+ok(Object.keys(r.j.checkins['x']||{}).length===0,'sanity');
+const my=Object.keys(r.j.checkins)[0];ok(Object.keys(r.j.checkins).length===1,'only own checkins');
+ok(r.j.students.length===1,'only own student row');
+// points: Tue 17: streak1 -> 10+0+2=12 ; Wed 18 streak2 -> 10+1+2=13; Thu excuse reset; Fri streak1 -> 12; Sat rest; Sun streak 2 -> 13. week (Sun22) = 13
+ok(r.j.lb.week.me.p===13,'week pts '+r.j.lb.week.me.p);ok(r.j.lb.month.me.p===13+13+12+13,'month pts '+r.j.lb.month.me.p);
+ok(r.j.lb.week.me.cur===2,'streak 2 across rest day');
+// grace window: Mon 23 at 05:00 (Fajr ~04:40 → cutoff ~06:40) counts as Sun 22; Sun already recorded -> edit allowed
+r=await S['سعد'].r('POST','/api/checkin',{minutes:75},'2026-11-23T05:00:00+03:00');ok(r.s===200,'grace checkin');
+r=await M.r('GET','/api/state',undefined,'2026-11-23T05:00:00+03:00');ok(!!r.j.checkins[ids['سعد']]['2026-11-22']&&!r.j.checkins[ids['سعد']]['2026-11-23'],'grace goes to previous day');
+// leaderboard top5 only, names, no ids/others
+r=await S['هادي'].r('GET','/api/state',undefined,'2026-11-23T12:00:00+03:00');
+ok(r.j.lb.week.top.length<=5,'top<=5');ok(!JSON.stringify(r.j.lb).match(/[0-9a-f]{12}/),'lb has no ids');
+// fill so >5 students have pts
+for(const n of names.slice(2)) await S[n].r('POST','/api/checkin',{minutes:60},'2026-11-23T12:00:00+03:00');
+r=await S['باسل'].r('GET','/api/state',undefined,'2026-11-23T12:00:00+03:00');ok(r.j.lb.week.top.length===5&&r.j.lb.week.me.total===7,'top 5 of 7');
+ok(!r.j.lb.week.top.some(x=>x.name==='باسل')||r.j.lb.week.me.rank<=5,'own rank consistent');
+// student cannot call mentor endpoints
+r=await A.r('POST','/api/students',{name:'h',goal:60});ok(r.s===403,'student blocked from mentor');
+r=await A.r('POST','/api/settings',{minGoal:15});ok(r.s===403,'student blocked settings');
+// goal change once per 7 days
+r=await A.r('POST','/api/goal',{minutes:100},'2026-11-23T12:00:00+03:00');ok(r.s===200,'goal change');
+r=await A.r('POST','/api/goal',{minutes:120},'2026-11-25T12:00:00+03:00');ok(r.s===400,'goal change within 7d blocked');
+r=await A.r('POST','/api/goal',{minutes:120},'2026-11-30T12:00:00+03:00');ok(r.s===200,'goal change after 7d');
+r=await A.r('POST','/api/goal',{minutes:10},'2026-12-10T12:00:00+03:00');ok(r.s===400,'goal below min blocked');
+// rest day change & holiday
+r=await M.r('POST','/api/rest',{dow:5},'2026-11-23T12:00:00+03:00');ok(r.s===200,'rest change');
+r=await M.r('POST','/api/holidays',{day:'2026-11-26'},'2026-11-23T12:00:00+03:00');ok(r.s===200,'holiday add');
+r=await M.r('POST','/api/holidays',{day:'2026-02-31'});ok(r.s===400,'bad date');
+r=await S['علي'].r('POST','/api/checkin',{minutes:60},'2026-11-26T12:00:00+03:00');ok(r.s===400,'holiday blocks checkin');
+r=await M.r('DELETE','/api/holidays/2026-11-26');ok(r.s===200,'holiday remove');
+// stage
+r=await M.r('POST','/api/students/'+ids['علي']+'/stage',{level:2,stage:3},'2026-11-24T12:00:00+03:00');ok(r.s===200,'stage set');
+r=await M.r('POST','/api/students/'+ids['علي']+'/stage',{level:4,stage:1});ok(r.s===400,'bad stage');
+r=await A.r('POST','/api/checkin',{minutes:200},'2026-11-24T12:00:00+03:00');
+r=await M.r('GET','/api/state',undefined,'2026-11-24T12:00:00+03:00');const rc=r.j.checkins[ids['علي']]['2026-11-24'];ok(rc&&rc.level===2&&rc.stage===3,'checkin snapshots stage');ok(r.j.checkins[ids['علي']]['2026-11-17'].level===1,'old unchanged');
+// archive/restore/delete
+r=await M.r('DELETE','/api/students/'+ids['نور']);ok(r.s===400,'cannot delete active');
+r=await M.r('POST','/api/students/'+ids['نور']+'/archive');ok(r.s===200,'archive');
+r=await S['نور'].r('GET','/api/state');ok(r.s===401,'archived session dead');
+const X=new C('9.9.9.9');r=await X.r('POST','/api/login',{code:codes['نور']});ok(r.s===401&&r.j.error.includes('مؤرشف'),'archived login msg');
+r=await M.r('POST','/api/students/'+ids['نور']+'/restore');r=await X.r('POST','/api/login',{code:codes['نور']});ok(r.s===200,'restore login');
+r=await M.r('POST','/api/students/'+ids['نور']+'/archive');r=await M.r('DELETE','/api/students/'+ids['نور']);ok(r.s===200,'perm delete');
+// new code revokes
+r=await M.r('POST','/api/students/'+ids['منى']+'/code');const nc=r.j.code;ok(/^[A-Z2-9]{8}$/.test(nc)&&nc!==codes['منى'],'new code');
+r=await S['منى'].r('GET','/api/state');ok(r.s===401,'old session revoked');
+const Y=new C('8.8.8.8');r=await Y.r('POST','/api/login',{code:codes['منى']});ok(r.s===401,'old code dead');
+// lockout
+const L=new C('7.7.7.7');let last;for(let i=0;i<9;i++)last=await L.r('POST','/api/login',{code:'AAAAAAAA'},'2026-11-24T12:00:00+03:00');
+ok(last.s===429,'lockout 429');r=await L.r('POST','/api/login',{code:'testmntr9'},'2026-11-24T12:05:00+03:00');ok(r.s===429,'locked even with right code');
+r=await L.r('POST','/api/login',{code:'testmntr9'},'2026-11-24T12:20:00+03:00');ok(r.s===200,'unlock after window');
+// csrf
+const R=await fetch(B+'/api/login',{method:'POST',headers:{'Content-Type':'application/json','Origin':'http://evil.com'},body:'{"code":"x"}'});ok(R.status===403,'cross-origin blocked');
+const R2=await fetch(B+'/api/login',{method:'POST',headers:{'Content-Type':'text/plain'},body:'{"code":"x"}'});ok(R2.status===415,'non-json blocked');
+// logout
+r=await M.r('POST','/api/logout');ok(r.s===200,'logout');r=await M.r('GET','/api/state');ok(r.s===401,'after logout');
+// test-time header ignored without flag is covered by env; check sessions cookie flags
+const H=await fetch(B+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:'TESTMNTR9'})});const ck=H.headers.get('set-cookie');ok(/HttpOnly/.test(ck)&&/SameSite=Lax/.test(ck),'cookie flags');
+console.log('pass',pass,'fail',fail);
