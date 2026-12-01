@@ -693,8 +693,8 @@ function viewMgr(){
   return `<div class="stack"><div><h2>الإدارة</h2></div>
     <div class="card mgr stack"><h3>الطلاب</h3>
       <div class="tw" style="border:0"><table><thead><tr><th>الاسم</th><th>إنجازه اليومي</th><th>موضعه</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
-      <form id="af" class="addrow" novalidate><input id="an" type="text" placeholder="اسم الطالب الجديد" aria-label="اسم الطالب الجديد" maxlength="30"><input id="ag" type="number" min="${D.cfg.minGoal}" max="720" value="60" aria-label="الإنجاز اليومي بالدقائق"><button class="btn pri" type="submit">إضافة طالب</button></form>
-      <p class="muted sm">الإنجاز اليومي بالدقائق. عند الإضافة أو «رمز جديد» يظهر الرمز مرة واحدة فقط، فانسخه وأعطه للطالب.</p><p class="err" id="ae" role="alert"></p></div>
+      <form id="af" class="addrow" novalidate><label class="fld" for="an" style="flex:2;min-width:140px">اسم الطالب<input id="an" type="text" placeholder="مثال: عبدالله" maxlength="30"></label><label class="fld" for="ag" style="flex:1;min-width:120px">إنجازه اليومي (بالدقائق)<input id="ag" type="number" min="${D.cfg.minGoal}" max="720" value="60" inputmode="numeric"></label><button class="btn pri" type="submit" style="align-self:end">إضافة طالب</button></form>
+      <p class="muted sm">الإنجاز اليومي هو أقل وقت يلتزم به الطالب كل يوم: 60 تعني ساعة، و90 ساعة ونصف. أما المستوى والمرحلة فيبدآن من الأول ويحدّدهما المشرف لاحقًا من «متابعة طالب». عند الإضافة أو «رمز جديد» يظهر الرمز مرة واحدة فقط، فانسخه وأعطه للطالب.</p><p class="err" id="ae" role="alert"></p></div>
     <div class="card stack"><h3>الإعدادات</h3>
       <label class="fld" for="rd">يوم الراحة الأسبوعي<select id="rd">${DOW_AR.map((d,i)=>`<option value="${i}" ${i===currentRestDow()?'selected':''}>${d}</option>`).join('')}</select></label>
       <p class="muted sm">لا يوجد تسجيل في يوم الراحة، ولا يكسر السلسلة ولا يزيدها. التغيير يسري من اليوم ولا يغيّر الأيام السابقة.</p>
