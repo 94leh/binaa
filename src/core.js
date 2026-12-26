@@ -4,7 +4,11 @@
 //#worker-only-end
 const DAY=864e5,HR=36e5;
 const GRACE=2*HR;
-const BASE=10,BONUS_MAX=13,TIME_STEP=30,TIME_MAX=8;
+/* النقاط: العبرة بالتحضير (التسجيل اليومي)، لا بعدد الساعات.
+   نقاط التسجيل حسب النتيجة + نقاط التبكير + نقاط السلسلة. من لم يسجّل: صفر وتنقطع سلسلته. */
+const KIND_PTS={ok:10,ex:6,no:3};
+const EARLY=[{until:12,p:4},{until:18,p:2},{until:24,p:1}]; /* بتوقيت الرياض: قبل 12 ظهرًا، قبل 6 مساءً، قبل منتصف الليل */
+const STREAK_MAX=6,EXTRA_PTS=5;
 const addDays=(k,n)=>new Date(Date.parse(k+'T00:00:00Z')+n*DAY).toISOString().slice(0,10);
 const dow=k=>new Date(k+'T00:00:00Z').getUTCDay();
 const diffDays=(a,b)=>Math.round((Date.parse(a)-Date.parse(b))/DAY);
@@ -22,18 +26,27 @@ const cutoff=k=>fajr(k)+GRACE;                 /* بداية يوم k */
 const dayEnd=k=>cutoff(addDays(k,1));          /* نهاية يوم k */
 function dayKey(ms){const c=civil(ms);return ms<cutoff(c)?addDays(c,-1):c}
 const weekStart=k=>addDays(k,-dow(k));         /* الأسبوع يبدأ الأحد */
-const timePts=m=>Math.min(TIME_MAX,Math.floor(m/TIME_STEP));
+/* نقاط التبكير لتسجيلٍ أول وقته ms ليوم k. بعد منتصف الليل (مهلة الفجر) لا نقاط تبكير. */
+function earlyPts(k,ms){
+  if(!ms||civil(ms)!==k)return 0;
+  const h=new Date(ms+3*HR).getUTCHours();
+  for(const e of EARLY)if(h<e.until)return e.p;
+  return 0;
+}
 const periodLo=(p,today)=>p==='week'?weekStart(today):today.slice(0,7)+'-01';
 const REQ=['ok','ex','no','miss'];
 
-/* D = {cfg:{minGoal,rest:[{from,dow}],extra:[days]}, students:[{id,name,goal,since,archived,...}],
-        checkins:{sid:{day:{minutes,goal,level,stage,excuseType,excuse}}}, stages:{sid:[{from,l,s}]}} */
+/* D = {cfg:{rest:[{from,dow}],extra:[days]}, students:[{id,name,goal,since,archived}],
+        checkins:{sid:{day:{minutes,goal,level,stage,excuseType,excuse,first}}}, stages:{sid:[{from,l,s}]},
+        items:[{id,day,title}], answers:{sid:{itemId:1|0}}} */
 function makeEngine(D){
-  const cfg=D.cfg;
-  const list=D.students.map(s=>({...s,goal:Math.max(s.goal,cfg.minGoal)}));
+  const cfg=D.cfg,items=D.items||[],answers=D.answers||{};
+  const list=D.students.map(s=>({...s}));
   const byId={};list.forEach(s=>byId[s.id]=s);
   const all=()=>list, active=()=>list.filter(s=>!s.archived), stu=id=>byId[id];
-  function isRest(k){let d=6;for(const r of cfg.rest){if(r.from<=k)d=r.dow}return dow(k)===d||cfg.extra.includes(k)}
+  const isHoliday=k=>cfg.extra.includes(k);
+  function restDow(k){let d=6;for(const r of cfg.rest){if(r.from<=k)d=r.dow}return d}
+  const isRest=k=>dow(k)===restDow(k)||isHoliday(k);
   const rec=(sid,k)=>(D.checkins[sid]&&D.checkins[sid][k])||null;
   function status(sid,k,today){
     if(k>today)return 'future';
@@ -43,17 +56,24 @@ function makeEngine(D){
     if(r)return r.minutes>=r.goal?'ok':r.excuseType==='excuse'?'ex':'no';
     return k===today?'open':'miss';
   }
+  const itemsOn=k=>items.filter(x=>x.day===k);
+  const answer=(sid,id)=>{const a=answers[sid];return a&&id in a?a[id]:null};
   function calc(sid,today){
     const s=stu(sid);let cur=0,best=0,total=0;const pts={},parts={};
     for(let k=s.since;k<=today;k=addDays(k,1)){
       const st=status(sid,k,today);
       if(st==='rest'||st==='open'||st==='na')continue;
-      if(st==='ok'){
-        cur++;best=Math.max(best,cur);
-        const r=rec(sid,k),b=Math.min(cur-1,BONUS_MAX),t=timePts(r.minutes),p=BASE+b+t;
-        pts[k]=p;parts[k]={base:BASE,bonus:b,time:t,day:cur};total+=p;
-      }else{cur=0;pts[k]=0}
+      if(st==='miss'){cur=0;pts[k]=0;continue}
+      cur++;best=Math.max(best,cur);
+      const r=rec(sid,k),base=KIND_PTS[st],early=earlyPts(k,r.first),streak=Math.min(cur-1,STREAK_MAX);
+      pts[k]=base+early+streak;parts[k]={kind:st,base,early,streak,day:cur,extra:0};
     }
+    for(const x of items){
+      if(x.day<s.since||x.day>today||answer(sid,x.id)!==1)continue;
+      pts[x.day]=(pts[x.day]||0)+EXTRA_PTS;
+      (parts[x.day]||(parts[x.day]={kind:null,base:0,early:0,streak:0,day:0,extra:0})).extra+=EXTRA_PTS;
+    }
+    for(const k in pts)total+=pts[k];
     return{pts,parts,cur,best,total};
   }
   const sumPts=(c,lo,hi)=>{let p=0;for(const k in c.pts)if(k>=lo&&k<=hi)p+=c.pts[k];return p};
@@ -68,18 +88,8 @@ function makeEngine(D){
     let e=null;for(const x of (D.stages[sid]||[])){if(x.from<=k)e=x}
     return e?{l:e.l,s:e.s}:{l:1,s:1};
   }
-  function missRun(sid,today){
-    let n=0;
-    for(let k=today,i=0;i<400;i++,k=addDays(k,-1)){
-      const st=status(sid,k,today);
-      if(st==='rest'||st==='open'||st==='future')continue;
-      if(st==='ok'||st==='na')break;
-      n++;
-    }
-    return n;
-  }
-  return{all,active,stu,isRest,rec,status,calc,sumPts,board,stageAt,missRun};
+  return{all,active,stu,isRest,isHoliday,restDow,rec,status,calc,sumPts,board,stageAt,itemsOn,answer};
 }
 //#worker-only-start
-export{DAY,HR,GRACE,BASE,BONUS_MAX,TIME_STEP,TIME_MAX,addDays,dow,diffDays,civil,fajr,cutoff,dayEnd,dayKey,weekStart,timePts,periodLo,REQ,makeEngine};
+export{DAY,HR,GRACE,KIND_PTS,EARLY,STREAK_MAX,EXTRA_PTS,addDays,dow,diffDays,civil,fajr,cutoff,dayEnd,dayKey,weekStart,earlyPts,periodLo,REQ,makeEngine};
 //#worker-only-end

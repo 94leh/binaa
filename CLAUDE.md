@@ -17,20 +17,16 @@ Study-tracking app for ~12 adult students plus one mentor. Students log daily st
 
 ## Rules (approved by the owner; keep them)
 - Login: 8-char codes (alphabet without I,L,O,0,1), mentor issues them, shown once, stored as HMAC hash. IP lockout after 8 wrong tries (15 min).
-- Excuse still breaks the streak (the excuse text is only info for the mentor).
+- Attendance (التحضير) is what counts, not hours. Any registration (achieved, excuse, no excuse) keeps the streak; only a day with no registration gives 0 and breaks it.
+- Points per registered day = result (achieved 10, excuse 6, no excuse 3) + early bonus by FIRST registration time, Riyadh time (before 12:00 +4, before 18:00 +2, before midnight +1, after midnight/grace 0; editing later keeps it) + streak bonus min(streakDay-1, 6). Constants in `src/core.js`.
+- Extra material (مادة إضافية): mentor adds title + date; on that day students answer "هل تم متابعة المادة المرسلة من قبل المشرف؟" yes/no; yes = +5, no effect on the streak.
 - Leaderboard: students see only the top 5 WITH names plus their own rank; nobody else is visible. Computed on the server.
-- Rest day (default Saturday) is neutral: no registration, no streak break/increase. Mentor can change it and add holiday dates. Week starts Sunday.
+- يوم الاستدراك (weekly, default Saturday; formerly "rest day") and holiday dates are neutral: no registration, no streak break/increase. Week starts Sunday.
 - Day ends at Fajr (Dammam, Umm al-Qura) + 2 hours. During Fajr→cutoff, registration counts for the previous day (grace for forgetful students).
-- Points: 10 base + min(streakDay-1, 13) + min(8, floor(minutes/30)); only achieved days score; miss/excuse resets the streak.
-- Mentor sets each student's level/stage (3 levels x 3 stages); students never choose.
+- Only the mentor sets each student's daily goal and level/stage (3 levels x 3 stages), together in the student card in الإدارة. No global minimum goal anymore.
+- Mentor notes per student: mentor-only, never sent to students.
 - Archive instead of delete (restore; permanent delete needs two-step confirm and only for archived).
-- Student tabs: اليوم / الأوائل / سجلي. Mentor tabs: نظرة سريعة / متابعة طالب / الإدارة.
+- Student tabs: اليوم / الأوائل / سجلي. Mentor tabs: نظرة سريعة (day/week toggle, counts only, no percentages) / متابعة طالب (with notes) / الإدارة.
 
-## Pending change requests (owner has NOT yet confirmed final details; ask before building)
-1. Student can no longer edit their daily goal; the mentor sets it per student (student asks mentor to change). Remove the student "تعديل" goal button and the once-per-7-days rule.
-2. Remove "موضعك الحالي" text/comment from the registration form (stage is mentor business).
-3. Bug: when the student picks "لم أنجز", hide the hours/minutes fields; show them only for "أنجزت".
-4. Rename "يوم الراحة" to "يوم الاستدراك" (open: does behavior stay the same?).
-5. Redesign الإدارة: per-student card with goal + level + stage editable together; simpler rest-day/holiday settings; adding a student needs only a name (goal/stage edited afterwards); archive and add-student sections at the very bottom. Open: remove the global minimum-goal setting?
-6. New "تحضير" feature: mentor adds a required material with a date (e.g. Wednesday); students answer "هل تابعت المادة المرسلة من المشرف؟". Open: yes/no only or title+link, effect on points/streak (suggested: none), mentor view of who followed.
-7. Still coming from owner: changes to "نظرة سريعة" and "متابعة طالب".
+## Still coming from the owner
+- Changes to "متابعة طالب" (he will send them).

@@ -42,6 +42,8 @@ const nowMs = (req, env) => {
 };
 const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s + 'T00:00:00Z')) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
 const intIn = (v, lo, hi, msg) => { const n = typeof v === 'string' && /^\d+$/.test(v) ? +v : v; if (!Number.isInteger(n) || n < lo || n > hi) bad(msg); return n };
+const GOAL_MIN = 5, GOAL_MAX = 720;
+const cleanName = v => { const n = String(v ?? '').trim(); if (!n || n.length > 30) bad('اكتب اسم الطالب (حتى 30 حرفًا).'); return n };
 
 /* ================= قاعدة البيانات ================= */
 const SCHEMA = [
@@ -51,22 +53,36 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, role TEXT NOT NULL, student_id TEXT, expires INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS attempts(key TEXT PRIMARY KEY, count INTEGER NOT NULL, first_at INTEGER NOT NULL, locked_until INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY, day TEXT NOT NULL, title TEXT NOT NULL, created_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS item_answers(item_id TEXT NOT NULL, student_id TEXT NOT NULL, answer INTEGER NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY(item_id, student_id))`,
+  `CREATE TABLE IF NOT EXISTS notes(id TEXT PRIMARY KEY, student_id TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL)`,
 ];
+/* أعمدة أُضيفت لاحقًا: تُضاف مرة واحدة، والخطأ «موجود مسبقًا» يُتجاهل */
+const MIGRATIONS = [`ALTER TABLE checkins ADD COLUMN first_ts INTEGER`];
 let _ready = null;
-const ready = env => _ready || (_ready = env.DB.batch(SCHEMA.map(s => env.DB.prepare(s))).catch(e => { _ready = null; throw e }));
+async function setup(env) {
+  await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s)));
+  for (const m of MIGRATIONS) { try { await env.DB.prepare(m).run() } catch (e) { if (!/duplicate column/i.test(String(e && e.message))) throw e } }
+}
+const ready = env => _ready || (_ready = setup(env).catch(e => { _ready = null; throw e }));
 
-async function loadData(env) {
-  const [st, ck, sl, se] = await env.DB.batch([
-    env.DB.prepare('SELECT id,name,goal,since,archived,goal_changed FROM students ORDER BY created_at, id'),
-    env.DB.prepare('SELECT student_id,day,minutes,goal,level,stage,excuse_type,excuse FROM checkins'),
+async function loadData(env, withNotes) {
+  const [st, ck, sl, se, it, an, nt] = await env.DB.batch([
+    env.DB.prepare('SELECT id,name,goal,since,archived FROM students ORDER BY created_at, id'),
+    env.DB.prepare('SELECT student_id,day,minutes,goal,level,stage,excuse_type,excuse,ts,first_ts FROM checkins'),
     env.DB.prepare('SELECT student_id,from_day,level,stage FROM stage_log ORDER BY from_day'),
     env.DB.prepare('SELECT key,value FROM settings'),
+    env.DB.prepare('SELECT id,day,title FROM items ORDER BY day, created_at'),
+    env.DB.prepare('SELECT item_id,student_id,answer FROM item_answers'),
+    env.DB.prepare(withNotes ? 'SELECT id,student_id,text,created_at FROM notes ORDER BY created_at DESC' : 'SELECT 1 WHERE 0'),
   ]);
-  const cfg = { minGoal: 30, rest: [{ from: '0000-00-00', dow: 6 }], extra: [] };
-  for (const r of se.results) { try { cfg[r.key] = JSON.parse(r.value) } catch { } }
-  const D = { cfg, students: st.results.map(s => ({ id: s.id, name: s.name, goal: s.goal, since: s.since, archived: !!s.archived, goalAt: s.goal_changed })), checkins: {}, stages: {} };
-  for (const r of ck.results) (D.checkins[r.student_id] ||= {})[r.day] = { minutes: r.minutes, goal: r.goal, level: r.level, stage: r.stage, excuseType: r.excuse_type, excuse: r.excuse || '' };
+  const cfg = { rest: [{ from: '0000-00-00', dow: 6 }], extra: [] };
+  for (const r of se.results) { if (r.key === 'rest' || r.key === 'extra') try { cfg[r.key] = JSON.parse(r.value) } catch { } }
+  const D = { cfg, students: st.results.map(s => ({ id: s.id, name: s.name, goal: s.goal, since: s.since, archived: !!s.archived })), checkins: {}, stages: {}, items: it.results.map(x => ({ id: x.id, day: x.day, title: x.title })), answers: {}, notes: {} };
+  for (const r of ck.results) (D.checkins[r.student_id] ||= {})[r.day] = { minutes: r.minutes, goal: r.goal, level: r.level, stage: r.stage, excuseType: r.excuse_type, excuse: r.excuse || '', first: r.first_ts || r.ts, at: r.ts };
   for (const r of sl.results) (D.stages[r.student_id] ||= []).push({ from: r.from_day, l: r.level, s: r.stage });
+  for (const r of an.results) (D.answers[r.student_id] ||= {})[r.item_id] = r.answer;
+  for (const r of nt.results) (D.notes[r.student_id] ||= []).push({ id: r.id, text: r.text, at: r.created_at });
   return D;
 }
 const setSetting = (env, k, v) => env.DB.prepare('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(k, JSON.stringify(v));
@@ -128,20 +144,29 @@ function lbFor(E, today, sid) {
   return out;
 }
 async function snapshot(env, au, t) {
-  const D = await loadData(env), today = dayKey(t), E = makeEngine(D);
-  if (au.role === 'mentor') return { role: 'mentor', now: t, today, cfg: D.cfg, students: D.students, checkins: D.checkins, stages: D.stages };
+  const D = await loadData(env, au.role === 'mentor'), today = dayKey(t), E = makeEngine(D);
+  if (au.role === 'mentor') return { role: 'mentor', now: t, today, cfg: D.cfg, students: D.students, checkins: D.checkins, stages: D.stages, items: D.items, answers: D.answers, notes: D.notes };
   const me = D.students.find(s => s.id === au.sid);
   return {
     role: 'student', now: t, today, cfg: D.cfg, students: [me],
     checkins: { [me.id]: D.checkins[me.id] || {} }, stages: { [me.id]: D.stages[me.id] || [] },
+    items: D.items.filter(x => x.day >= me.since), answers: { [me.id]: D.answers[me.id] || {} },
     lb: lbFor(E, today, me.id),
   };
 }
 
 /* ================= الإجراءات ================= */
+async function answerItem(env, au, t, id, b) {
+  const D = await loadData(env), today = dayKey(t), x = D.items.find(i => i.id === id);
+  if (!x) bad('المادة غير موجودة.', 404);
+  if (x.day !== today) bad(x.day > today ? 'لم يحن موعد هذه المادة بعد.' : 'انتهى وقت الإجابة على هذه المادة.');
+  if (typeof b.yes !== 'boolean') bad('اختر: نعم أو لا.');
+  await env.DB.prepare('INSERT INTO item_answers(item_id,student_id,answer,ts) VALUES(?,?,?,?) ON CONFLICT(item_id,student_id) DO UPDATE SET answer=excluded.answer, ts=excluded.ts')
+    .bind(id, au.sid, b.yes ? 1 : 0, t).run();
+}
 async function checkin(env, au, t, b) {
   const D = await loadData(env), E = makeEngine(D), today = dayKey(t), s = E.stu(au.sid);
-  if (E.isRest(today)) bad('اليوم راحة ولا يوجد تسجيل.');
+  if (E.isRest(today)) bad('اليوم ' + (E.isHoliday(today) ? 'إجازة' : 'يوم استدراك') + ' ولا يوجد تسجيل.');
   const minutes = intIn(b.minutes, 0, 960, 'الوقت يجب أن يكون بين 0 و16 ساعة.');
   const ok = minutes >= s.goal;
   let et = null, ex = '';
@@ -151,15 +176,9 @@ async function checkin(env, au, t, b) {
     if (et === 'excuse') { ex = String(b.excuse ?? '').trim().slice(0, 200); if (!ex) bad('اكتب عذرك في الخانة.') }
   }
   const q = E.stageAt(s.id, today);
-  await env.DB.prepare('INSERT INTO checkins(student_id,day,minutes,goal,level,stage,excuse_type,excuse,ts) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(student_id,day) DO UPDATE SET minutes=excluded.minutes, goal=excluded.goal, level=excluded.level, stage=excluded.stage, excuse_type=excluded.excuse_type, excuse=excluded.excuse, ts=excluded.ts')
-    .bind(s.id, today, minutes, s.goal, q.l, q.s, et, ex, t).run();
-}
-async function setGoal(env, au, t, b) {
-  const D = await loadData(env), E = makeEngine(D), today = dayKey(t), s = E.stu(au.sid);
-  if (s.goalAt && diffDays(today, s.goalAt) < 7) bad('يمكنك تغيير إنجازك مرة كل أسبوع.');
-  const m = intIn(b.minutes, 0, 720, 'الإنجاز غير صحيح.');
-  if (m < D.cfg.minGoal) bad('الحد الأدنى ' + D.cfg.minGoal + ' دقيقة.');
-  await env.DB.prepare('UPDATE students SET goal=?, goal_changed=? WHERE id=?').bind(m, today, s.id).run();
+  /* first_ts = وقت أول تسجيل لهذا اليوم (لنقاط التبكير)، ولا يتغيّر عند التعديل */
+  await env.DB.prepare('INSERT INTO checkins(student_id,day,minutes,goal,level,stage,excuse_type,excuse,ts,first_ts) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(student_id,day) DO UPDATE SET minutes=excluded.minutes, goal=excluded.goal, level=excluded.level, stage=excluded.stage, excuse_type=excluded.excuse_type, excuse=excluded.excuse, ts=excluded.ts, first_ts=COALESCE(checkins.first_ts, checkins.ts)')
+    .bind(s.id, today, minutes, s.goal, q.l, q.s, et, ex, t, t).run();
 }
 async function newStudentCode(env) {
   for (let i = 0; i < 10; i++) {
@@ -171,12 +190,12 @@ async function newStudentCode(env) {
 const ID = /^[0-9a-f]{12}$/;
 async function mentor(env, req, t, method, path, b) {
   const today = dayKey(t);
-  const D = await loadData(env), min = D.cfg.minGoal;
+  const D = await loadData(env);
   let m;
+  const goalOf = v => intIn(v, GOAL_MIN, GOAL_MAX, 'الإنجاز اليومي بين ' + GOAL_MIN + ' دقائق و12 ساعة.');
   if (method === 'POST' && path === '/api/students') {
-    const name = String(b.name ?? '').trim();
-    if (!name || name.length > 30) bad('اكتب اسم الطالب (حتى 30 حرفًا).');
-    const goal = intIn(b.goal, min, 720, 'الإنجاز اليومي بين ' + min + ' و720 دقيقة.');
+    const name = cleanName(b.name);
+    const goal = b.goal === undefined ? 60 : goalOf(b.goal);
     const id = HEX(crypto.getRandomValues(new Uint8Array(6))), { code, h } = await newStudentCode(env);
     await env.DB.batch([
       env.DB.prepare('INSERT INTO students(id,name,code_hash,goal,since,archived,goal_changed,created_at) VALUES(?,?,?,?,?,0,NULL,?)').bind(id, name, h, goal, today, t),
@@ -184,9 +203,20 @@ async function mentor(env, req, t, method, path, b) {
     ]);
     return { id, code };
   }
-  if (method === 'POST' && path === '/api/settings') {
-    const g = intIn(b.minGoal, 15, 180, 'الحد الأدنى بين 15 و180 دقيقة.');
-    await setSetting(env, 'minGoal', g).run(); return {};
+  if (method === 'POST' && path === '/api/items') {
+    const title = String(b.title ?? '').trim();
+    if (!title || title.length > 80) bad('اكتب اسم المادة (حتى 80 حرفًا).');
+    if (!isDate(b.day) || diffDays(b.day, today) < 0 || diffDays(b.day, today) > 400) bad('اختر تاريخًا من اليوم فصاعدًا.');
+    const id = HEX(crypto.getRandomValues(new Uint8Array(6)));
+    await env.DB.prepare('INSERT INTO items(id,day,title,created_at) VALUES(?,?,?,?)').bind(id, b.day, title, t).run();
+    return { id };
+  }
+  if (method === 'DELETE' && (m = path.match(/^\/api\/items\/([0-9a-f]{12})$/))) {
+    await env.DB.batch([env.DB.prepare('DELETE FROM item_answers WHERE item_id=?').bind(m[1]), env.DB.prepare('DELETE FROM items WHERE id=?').bind(m[1])]);
+    return {};
+  }
+  if (method === 'DELETE' && (m = path.match(/^\/api\/notes\/([0-9a-f]{12})$/))) {
+    await env.DB.prepare('DELETE FROM notes WHERE id=?').bind(m[1]).run(); return {};
   }
   if (method === 'POST' && path === '/api/rest') {
     const d = intIn(b.dow, 0, 6, 'اليوم غير صحيح.');
@@ -201,7 +231,7 @@ async function mentor(env, req, t, method, path, b) {
   if (method === 'DELETE' && (m = path.match(/^\/api\/holidays\/(\d{4}-\d{2}-\d{2})$/))) {
     await setSetting(env, 'extra', D.cfg.extra.filter(x => x !== m[1])).run(); return {};
   }
-  m = path.match(/^\/api\/students\/([0-9a-f]{12})(?:\/(code|archive|restore|stage))?$/);
+  m = path.match(/^\/api\/students\/([0-9a-f]{12})(?:\/(code|archive|restore|stage|plan|notes))?$/);
   if (m) {
     const id = m[1], act = m[2], s = D.students.find(x => x.id === id);
     if (!s) bad('الطالب غير موجود.', 404);
@@ -218,9 +248,24 @@ async function mentor(env, req, t, method, path, b) {
       const l = intIn(b.level, 1, 3, 'المستوى غير صحيح.'), st = intIn(b.stage, 1, 3, 'المرحلة غير صحيحة.');
       await env.DB.prepare('INSERT INTO stage_log(student_id,from_day,level,stage) VALUES(?,?,?,?) ON CONFLICT(student_id,from_day) DO UPDATE SET level=excluded.level, stage=excluded.stage').bind(id, today, l, st).run(); return {};
     }
+    /* تعديل بيانات الطالب معًا: الاسم والإنجاز اليومي والمستوى والمرحلة */
+    if (method === 'POST' && act === 'plan') {
+      const name = cleanName(b.name), goal = goalOf(b.goal);
+      const l = intIn(b.level, 1, 3, 'المستوى غير صحيح.'), st = intIn(b.stage, 1, 3, 'المرحلة غير صحيحة.');
+      const q = makeEngine(D).stageAt(id, today), ops = [env.DB.prepare('UPDATE students SET name=?, goal=? WHERE id=?').bind(name, goal, id)];
+      if (q.l !== l || q.s !== st) ops.push(env.DB.prepare('INSERT INTO stage_log(student_id,from_day,level,stage) VALUES(?,?,?,?) ON CONFLICT(student_id,from_day) DO UPDATE SET level=excluded.level, stage=excluded.stage').bind(id, today, l, st));
+      await env.DB.batch(ops); return {};
+    }
+    if (method === 'POST' && act === 'notes') {
+      const text = String(b.text ?? '').trim();
+      if (!text || text.length > 600) bad('اكتب الملاحظة (حتى 600 حرف).');
+      const nid = HEX(crypto.getRandomValues(new Uint8Array(6)));
+      await env.DB.prepare('INSERT INTO notes(id,student_id,text,created_at) VALUES(?,?,?,?)').bind(nid, id, text, t).run();
+      return { id: nid };
+    }
     if (method === 'DELETE' && !act) {
       if (!s.archived) bad('يجب أرشفة الطالب أولًا قبل الحذف النهائي.');
-      await env.DB.batch(['checkins', 'stage_log', 'sessions'].map(tb => env.DB.prepare(`DELETE FROM ${tb} WHERE student_id=?`).bind(id)).concat([env.DB.prepare('DELETE FROM students WHERE id=?').bind(id)]));
+      await env.DB.batch(['checkins', 'stage_log', 'sessions', 'notes', 'item_answers'].map(tb => env.DB.prepare(`DELETE FROM ${tb} WHERE student_id=?`).bind(id)).concat([env.DB.prepare('DELETE FROM students WHERE id=?').bind(id)]));
       return {};
     }
   }
@@ -251,7 +296,8 @@ async function api(req, env, url) {
   if (method === 'GET' && path === '/api/state') return json(await snapshot(env, au, t));
   if (au.role === 'student') {
     if (method === 'POST' && path === '/api/checkin') { await checkin(env, au, t, body); return json({ ok: true }) }
-    if (method === 'POST' && path === '/api/goal') { await setGoal(env, au, t, body); return json({ ok: true }) }
+    let im;
+    if (method === 'POST' && (im = path.match(/^\/api\/items\/([0-9a-f]{12})\/answer$/))) { await answerItem(env, au, t, im[1], body); return json({ ok: true }) }
     return json({ error: 'غير مسموح.' }, 403);
   }
   return json({ ok: true, ...(await mentor(env, req, t, method, path, body)) });

@@ -60,7 +60,17 @@ Live site: https://binaa.bus94leh.workers.dev/  (real app). `/demo` = old fake-d
 - Mentor tabs: نظرة سريعة (30-day strip per student, summary tiles, sort buttons, students flagged after 2+ misses), متابعة طالب (student select, presets 7/30/60/month + custom range, stage setter, stats tiles, SVG bar chart vs goal line, stage change list, CSV export with BOM, table), الإدارة (student table with new code/archive, add student, rest day select, min goal, holidays, archived list).
 - Design: dark-mode tokens, mobile-first bottom tab bar, a toast, a `<dialog>`. Add-student form now has visible labels (name, daily goal in minutes) with an explanation line.
 
-## 9. PENDING requests from the owner (NOT implemented; confirm open points first)
+## 8b. v3 redesign (branch `redesign-v3`, 2026-12-26) — supersedes parts of sections 4, 5, 7, 8 and 9
+Built from the owner's detailed request (he delegated the points design: "شوف افضل طريقة").
+- Points now reward attendance (التحضير), not minutes: result 10/6/3 (achieved/excuse/no excuse) + early bonus by FIRST registration time (+4 before 12:00, +2 before 18:00, +1 before midnight, 0 in the after-midnight grace) + streak min(day-1,6). Excuse/no-excuse KEEP the streak; only a missing registration breaks it (this reverses the old "excuse breaks the streak" rule, at the owner's request). Recomputed on read, so history is recalculated with the new rules.
+- `checkins.first_ts` (added by a guarded ALTER in `MIGRATIONS`) stores the first registration time; old rows fall back to `ts`.
+- New tables: `items` (mentor's extra material: title + day), `item_answers` (yes/no per student, answer only on that day, yes = +5, not linked to streak), `notes` (mentor-only notes per student).
+- New routes: `POST /api/students/:id/plan` {name, goal, level, stage} (one save for all), `POST/DELETE /api/students/:id/notes`, `DELETE /api/notes/:id`, `POST /api/items`, `DELETE /api/items/:id`, student `POST /api/items/:id/answer` {yes}. Removed: student `POST /api/goal`, `POST /api/settings` (global minimum goal is gone; goal 5-720 per student; add student needs only a name, default goal 60).
+- "يوم الراحة" renamed "يوم الاستدراك" everywhere (behaviour unchanged: neutral, no registration). Holidays show as "إجازة".
+- UI: student form hides hours/minutes for "لم أنجز" (bug fixed); no "موضعك الحالي" text (building card kept); goal is read-only for students. Mentor overview rebuilt: يوم/أسبوع toggle with prev/next, four counts (أنجزوا / بعذر / بلا عذر / لم يسجّلوا), then students grouped by status (day) or 7 coloured dots per student (week). No percentages. الإدارة: collapsible student cards (name, goal, level, stage together + new code + archive), extra-material section, rest/holiday section, add student and archived list at the bottom. Notes live in متابعة طالب.
+- Status colours everywhere: achieved green, excuse blue, no excuse orange, not registered red, rest grey.
+
+## 9. Owner requests before v3 (now implemented in 8b, kept for history)
 His exact wishes, in order:
 1. Student must not edit the minimum daily goal. The mentor agrees it with the student, sets it per student and it stays fixed; to change it the student asks the mentor. (Remove the student's "تعديل" button/modal and the 7-day rule; keep mentor editing.)
 2. In the check-in form remove the words "موضعك الحالي" and its comment; level/stage is the mentor's business only. (Open: also remove the building card and "موضعك" rows on اليوم/سجلي, or keep display only?)
