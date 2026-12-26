@@ -18,13 +18,13 @@ Study-tracking app for ~12 adult students plus one mentor. Students log daily st
 ## Rules (approved by the owner; keep them)
 - Login: 8-char codes (alphabet without I,L,O,0,1), mentor issues them, shown once, stored as HMAC hash. IP lockout after 8 wrong tries (15 min).
 - Attendance (التحضير) is what counts, not hours. Any registration (achieved, excuse, no excuse) keeps the streak; only a day with no registration gives 0 and breaks it.
-- Points per registered day = result (achieved 10, excuse 6, no excuse 3) + early bonus by FIRST registration time, Riyadh time (before 12:00 +4, before 18:00 +2, before midnight +1, after midnight/grace 0; editing later keeps it) + streak bonus min(streakDay-1, 6). Constants in `src/core.js`.
+- Points per registered day = result (achieved 10, not achieved 5 — excuse and no excuse are equal on purpose so nobody invents excuses) + early bonus by the LAST registration/edit time, Riyadh time (before 12:00 +4, before 18:00 +2, before midnight +1, after midnight/grace 0) + streak bonus min(streakDay-1, 6). Constants in `src/core.js`.
 - Extra material (مادة إضافية): mentor adds title + date; on that day students answer "هل تم متابعة المادة المرسلة من قبل المشرف؟" yes/no; yes = +5, no effect on the streak.
 - Leaderboard: students see only the top 5 WITH names plus their own rank; nobody else is visible. Computed on the server.
 - يوم الاستدراك (weekly, default Saturday; formerly "rest day") and holiday dates are neutral: no registration, no streak break/increase. Week starts Sunday.
 - Day ends at Fajr (Dammam, Umm al-Qura) + 2 hours. During Fajr→cutoff, registration counts for the previous day (grace for forgetful students).
 - Only the mentor sets each student's daily goal and level/stage (3 levels x 3 stages), together in the student card in الإدارة. No global minimum goal anymore.
-- Mentor notes per student: mentor-only, never sent to students.
+- Mentor notes per student: written by the mentor; each student sees only his own notes (latest on اليوم, all in a dialog).
 - Archive instead of delete (restore; permanent delete needs two-step confirm and only for archived).
 - Student tabs: اليوم / الأوائل / سجلي. Mentor tabs: نظرة سريعة (day/week toggle, counts only, no percentages) / متابعة طالب (with notes) / الإدارة.
 

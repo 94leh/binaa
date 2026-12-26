@@ -163,6 +163,9 @@ dd{margin:0}
 .tag{display:inline-block;font-size:.78rem;font-weight:700;color:#7a5a00;background:color-mix(in srgb,var(--accent) 22%,transparent);border-radius:99px;padding:0 10px;margin-bottom:4px}
 :root[data-theme="dark"] .tag{color:var(--accent)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tag{color:var(--accent)}}
+.note{border-inline-start:4px solid var(--ex)}
+.note .tag{color:var(--ex);background:var(--exbg);margin:0}
+.note p{white-space:pre-wrap}
 .how ul{list-style:none;margin:10px 0;padding:0;display:grid;gap:0}
 .how li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line)}
 .how li:last-child{border:0}
@@ -203,6 +206,7 @@ details summary{cursor:pointer;font-weight:700}
 .ctl .btn[aria-pressed=true]{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .nav b{text-align:center;font-family:var(--f-head);font-size:.98rem}
+.nav .btn{white-space:nowrap;padding-inline:10px;flex:none}
 .sum4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:14px}
 .sum4 .s{display:grid;justify-items:center;text-align:center;padding:10px 4px;border-radius:10px;background:var(--soft)}
 .sum4 b{font:700 2rem/1.2 var(--f-head);font-variant-numeric:tabular-nums}

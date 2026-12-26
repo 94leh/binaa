@@ -58,7 +58,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS notes(id TEXT PRIMARY KEY, student_id TEXT NOT NULL, text TEXT NOT NULL, created_at INTEGER NOT NULL)`,
 ];
 /* أعمدة أُضيفت لاحقًا: تُضاف مرة واحدة، والخطأ «موجود مسبقًا» يُتجاهل */
-const MIGRATIONS = [`ALTER TABLE checkins ADD COLUMN first_ts INTEGER`];
+const MIGRATIONS = [];
 let _ready = null;
 async function setup(env) {
   await env.DB.batch(SCHEMA.map(s => env.DB.prepare(s)));
@@ -66,20 +66,20 @@ async function setup(env) {
 }
 const ready = env => _ready || (_ready = setup(env).catch(e => { _ready = null; throw e }));
 
-async function loadData(env, withNotes) {
+async function loadData(env) {
   const [st, ck, sl, se, it, an, nt] = await env.DB.batch([
     env.DB.prepare('SELECT id,name,goal,since,archived FROM students ORDER BY created_at, id'),
-    env.DB.prepare('SELECT student_id,day,minutes,goal,level,stage,excuse_type,excuse,ts,first_ts FROM checkins'),
+    env.DB.prepare('SELECT student_id,day,minutes,goal,level,stage,excuse_type,excuse,ts FROM checkins'),
     env.DB.prepare('SELECT student_id,from_day,level,stage FROM stage_log ORDER BY from_day'),
     env.DB.prepare('SELECT key,value FROM settings'),
     env.DB.prepare('SELECT id,day,title FROM items ORDER BY day, created_at'),
     env.DB.prepare('SELECT item_id,student_id,answer FROM item_answers'),
-    env.DB.prepare(withNotes ? 'SELECT id,student_id,text,created_at FROM notes ORDER BY created_at DESC' : 'SELECT 1 WHERE 0'),
+    env.DB.prepare('SELECT id,student_id,text,created_at FROM notes ORDER BY created_at DESC'),
   ]);
   const cfg = { rest: [{ from: '0000-00-00', dow: 6 }], extra: [] };
   for (const r of se.results) { if (r.key === 'rest' || r.key === 'extra') try { cfg[r.key] = JSON.parse(r.value) } catch { } }
   const D = { cfg, students: st.results.map(s => ({ id: s.id, name: s.name, goal: s.goal, since: s.since, archived: !!s.archived })), checkins: {}, stages: {}, items: it.results.map(x => ({ id: x.id, day: x.day, title: x.title })), answers: {}, notes: {} };
-  for (const r of ck.results) (D.checkins[r.student_id] ||= {})[r.day] = { minutes: r.minutes, goal: r.goal, level: r.level, stage: r.stage, excuseType: r.excuse_type, excuse: r.excuse || '', first: r.first_ts || r.ts, at: r.ts };
+  for (const r of ck.results) (D.checkins[r.student_id] ||= {})[r.day] = { minutes: r.minutes, goal: r.goal, level: r.level, stage: r.stage, excuseType: r.excuse_type, excuse: r.excuse || '', at: r.ts };
   for (const r of sl.results) (D.stages[r.student_id] ||= []).push({ from: r.from_day, l: r.level, s: r.stage });
   for (const r of an.results) (D.answers[r.student_id] ||= {})[r.item_id] = r.answer;
   for (const r of nt.results) (D.notes[r.student_id] ||= []).push({ id: r.id, text: r.text, at: r.created_at });
@@ -144,13 +144,13 @@ function lbFor(E, today, sid) {
   return out;
 }
 async function snapshot(env, au, t) {
-  const D = await loadData(env, au.role === 'mentor'), today = dayKey(t), E = makeEngine(D);
+  const D = await loadData(env), today = dayKey(t), E = makeEngine(D);
   if (au.role === 'mentor') return { role: 'mentor', now: t, today, cfg: D.cfg, students: D.students, checkins: D.checkins, stages: D.stages, items: D.items, answers: D.answers, notes: D.notes };
   const me = D.students.find(s => s.id === au.sid);
   return {
     role: 'student', now: t, today, cfg: D.cfg, students: [me],
     checkins: { [me.id]: D.checkins[me.id] || {} }, stages: { [me.id]: D.stages[me.id] || [] },
-    items: D.items.filter(x => x.day >= me.since), answers: { [me.id]: D.answers[me.id] || {} },
+    items: D.items.filter(x => x.day >= me.since), answers: { [me.id]: D.answers[me.id] || {} }, notes: { [me.id]: D.notes[me.id] || [] },
     lb: lbFor(E, today, me.id),
   };
 }
@@ -176,9 +176,9 @@ async function checkin(env, au, t, b) {
     if (et === 'excuse') { ex = String(b.excuse ?? '').trim().slice(0, 200); if (!ex) bad('اكتب عذرك في الخانة.') }
   }
   const q = E.stageAt(s.id, today);
-  /* first_ts = وقت أول تسجيل لهذا اليوم (لنقاط التبكير)، ولا يتغيّر عند التعديل */
-  await env.DB.prepare('INSERT INTO checkins(student_id,day,minutes,goal,level,stage,excuse_type,excuse,ts,first_ts) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(student_id,day) DO UPDATE SET minutes=excluded.minutes, goal=excluded.goal, level=excluded.level, stage=excluded.stage, excuse_type=excluded.excuse_type, excuse=excluded.excuse, ts=excluded.ts, first_ts=COALESCE(checkins.first_ts, checkins.ts)')
-    .bind(s.id, today, minutes, s.goal, q.l, q.s, et, ex, t, t).run();
+  /* ts = وقت آخر تسجيل أو تعديل، وعليه تُحسب نقاط التبكير */
+  await env.DB.prepare('INSERT INTO checkins(student_id,day,minutes,goal,level,stage,excuse_type,excuse,ts) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(student_id,day) DO UPDATE SET minutes=excluded.minutes, goal=excluded.goal, level=excluded.level, stage=excluded.stage, excuse_type=excluded.excuse_type, excuse=excluded.excuse, ts=excluded.ts')
+    .bind(s.id, today, minutes, s.goal, q.l, q.s, et, ex, t).run();
 }
 async function newStudentCode(env) {
   for (let i = 0; i < 10; i++) {

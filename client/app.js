@@ -125,7 +125,7 @@ function viewToday(){
     if(r&&!V.editing){
       const st=status(sid,today,today),o=STAT[st];
       form=`<div class="card sumcard"><div class="row" style="justify-content:space-between"><h3>سجّلت حضورك اليوم</h3><span class="chip ${o.c}">${o.t}</span></div>
-        <dl>${r.minutes?`<dt>الوقت</dt><dd>${fmtMin(r.minutes)} من ${fmtMin(r.goal)}</dd>`:''}<dt>وقت التسجيل</dt><dd>${fmtTime(r.first)}</dd>
+        <dl>${r.minutes?`<dt>الوقت</dt><dd>${fmtMin(r.minutes)} من ${fmtMin(r.goal)}</dd>`:''}<dt>وقت التسجيل</dt><dd>${fmtTime(r.at)}</dd>
         ${r.excuseType?`<dt>السبب</dt><dd>${r.excuseType==='excuse'?esc(r.excuse):'بدون عذر'}</dd>`:''}</dl>
         <div><button class="btn sec" data-act="edit">تعديل التسجيل</button></div></div>`;
     }else{
@@ -140,7 +140,7 @@ function viewToday(){
     const st=status(sid,today,today);
     if(st==='open'){
       const e=earlyPts(today,t),sb=Math.min(cc.cur,STREAK_MAX),x=e+sb;
-      nextTxt=`سجّل الآن تحصل على <b>${KIND_PTS.ok+x}</b> نقطة إن أنجزت، و${KIND_PTS.ex+x} إن لم تنجز بعذر، و${KIND_PTS.no+x} بلا عذر.${e?` منها ${e} للتبكير.`:''}`;
+      nextTxt=`سجّل الآن تحصل على <b>${KIND_PTS.ok+x}</b> نقطة إن أنجزت، و${KIND_PTS.no+x} إن لم تنجز.${e?` منها ${e} للتبكير، وتقل كلما تأخرت.`:''}`;
     }else{
       const pp=cc.parts[today];
       if(pp)nextTxt=`نقاط اليوم <b>${cc.pts[today]}</b>: ${pp.base} للتسجيل، و${pp.early} للتبكير، و${pp.streak} للسلسلة${pp.extra?`، و${pp.extra} للمادة الإضافية`:''}.`;
@@ -150,15 +150,25 @@ function viewToday(){
     <p class="muted">${inGrace?'تسجّل الآن ليوم ':''}${longDay(today)}</p>
     ${rest?'':`<p class="muted sm" id="cd">${countdownText(today)}</p>`}</div>
     ${inGrace&&!rest?`<div class="banner">هذه المهلة لمن نسي أن يسجّل أمس، وتنتهي عند ${fmtTime(cutoff(c))}.</div>`:''}
+    ${notesForStudent(sid)}
     ${itemCards(sid,today)}
     ${body}
     <div class="card stack"><div class="pts"><div><b>${cc.cur}</b><span>أيام السلسلة</span></div><div><b>${wk}</b><span>نقاط الأسبوع</span></div><div><b>${mo}</b><span>نقاط الشهر</span></div></div>
       ${nextTxt?`<p class="muted sm">${nextTxt}</p>`:''}</div>
     <div class="card bldcard">${building(pos.l,pos.s,'l')}<div><b>${stageName(pos.l,pos.s)}</b><p class="muted sm">يحدّثه المشرف عندما تنهي مرحلتك.</p></div></div></div>`;
 }
+/* ملاحظات المشرف كما يراها الطالب: آخر ملاحظة، والباقي في نافذة */
+function notesForStudent(sid){
+  const N=(D.notes&&D.notes[sid])||[];if(!N.length)return '';
+  const n=N[0];
+  return `<div class="card note stack"><div class="row" style="justify-content:space-between"><span class="tag">ملاحظة من المشرف</span><small class="muted">${fmtStamp(n.at)}</small></div>
+    <p>${esc(n.text)}</p>${N.length>1?`<div><button class="lnk" data-act="allnotes">كل الملاحظات (${N.length})</button></div>`:''}</div>`;
+}
+const notesModal=sid=>`<h3>ملاحظات المشرف</h3><ul class="notes" style="margin-top:12px">${((D.notes&&D.notes[sid])||[]).map(n=>`<li><p>${esc(n.text)}</p><small class="muted">${fmtStamp(n.at)}</small></li>`).join('')}</ul>`;
 function formHTML(p,editing){
   return `<form id="cf" class="card" novalidate>
     <h3>${editing?'تعديل التسجيل':'تسجيل الحضور'}</h3>
+    ${editing?'<p class="muted sm">تنبيه: نقاط التبكير تُحسب على وقت آخر تعديل.</p>':''}
     <fieldset class="seg"><legend>هل أنجزت إنجازك اليومي؟</legend>
       <label><input type="radio" name="mode" value="done" ${p.mode==='done'?'checked':''}><span>أنجزت</span></label>
       <label><input type="radio" name="mode" value="not" ${p.mode==='not'?'checked':''}><span>لم أنجز</span></label></fieldset>
@@ -170,7 +180,7 @@ function formHTML(p,editing){
       <div class="opts"><label class="opt"><input type="radio" name="ex" value="none" ${p.ex==='none'?'checked':''}><span>بدون عذر</span></label>
       <label class="opt"><input type="radio" name="ex" value="excuse" ${p.ex==='excuse'?'checked':''}><span>لدي عذر</span></label></div>
       <textarea id="ftxt" name="txt" rows="2" maxlength="200" placeholder="اكتب عذرك" aria-label="العذر" hidden>${esc(p.txt)}</textarea>
-      <p class="muted sm">العذر يصل إلى المشرف. التسجيل بعذر يحفظ سلسلتك، ونقاطه أقل من الإنجاز.</p></fieldset>
+      <p class="muted sm">السبب يصل إلى المشرف. تسجيلك يحفظ سلسلتك، ونقاطه أقل من الإنجاز.</p></fieldset>
     <p class="err" id="fe" role="alert"></p>
     <div class="row"><button class="btn pri" type="submit">${editing?'حفظ التعديل':'تسجيل'}</button>${editing?'<button class="btn sec" type="button" data-act="cancel">إلغاء</button>':''}</div></form>`;
 }
@@ -224,10 +234,10 @@ function viewLB(){
 }
 const howPoints=()=>`<details class="card how"><summary>كيف تُحسب النقاط؟</summary>
   <p>العبرة بالتحضير: سجّل كل يوم، أنجزت أو لم تنجز.</p>
-  <ul><li><span>أنجزت إنجازك اليومي</span><b>${KIND_PTS.ok}</b></li><li><span>لم تنجز، بعذر</span><b>${KIND_PTS.ex}</b></li><li><span>لم تنجز، بلا عذر</span><b>${KIND_PTS.no}</b></li>
+  <ul><li><span>أنجزت إنجازك اليومي</span><b>${KIND_PTS.ok}</b></li><li><span>لم تنجز (بعذر أو بدونه)</span><b>${KIND_PTS.no}</b></li>
   <li><span>التبكير: قبل 12 ظهرًا</span><b>+${EARLY[0].p}</b></li><li><span>قبل 6 مساءً</span><b>+${EARLY[1].p}</b></li><li><span>قبل منتصف الليل</span><b>+${EARLY[2].p}</b></li>
   <li><span>السلسلة: كل يوم متتالٍ يزيد نقطة</span><b>حتى +${STREAK_MAX}</b></li><li><span>متابعة مادة إضافية من المشرف</span><b>+${EXTRA_PTS}</b></li></ul>
-  <p>يُحسب التبكير بوقت أول تسجيل، فإن عدّلت تسجيلك لاحقًا لا تخسره.</p>
+  <p>يُحسب التبكير بوقت آخر تسجيل، فإن عدّلت تسجيلك تُحسب النقاط على وقت التعديل.</p>
   <p>من لم يسجّل يومًا لا يحصل على نقاط وتنقطع سلسلته. يوم الاستدراك والإجازات لا تقطع السلسلة ولا تزيدها.</p></details>`;
 
 /* ---------- الطالب: سجلي ---------- */
@@ -280,7 +290,7 @@ function viewHome(){
         if(r&&x==='ok')det=fmtMin(r.minutes);
         else if(r&&x==='ex')det=esc(r.excuse);
         else if(r&&x==='no')det=r.minutes?fmtMin(r.minutes)+' من '+fmtMin(r.goal):'';
-        if(r)det+=(det?' · ':'')+'سجّل '+fmtTime(r.first);
+        if(r)det+=(det?' · ':'')+'سجّل '+fmtTime(r.at);
         const it=items.map(i=>{const a=E.answer(s.id,i.id);return `<span class="mini ${a===1?'y':'n'}">${a===1?'تابع المادة':'لم يتابع المادة'}</span>`}).join('');
         return `<li><button data-act="open" data-sid="${s.id}"><span class="nm">${esc(s.name)}</span><span class="det">${det}</span>${it}</button></li>`}).join('')}</ul></section>`).join('');
   }else{
@@ -356,7 +366,7 @@ function chartSVG(days){
 const fmtStamp=ms=>new Intl.DateTimeFormat('ar-SA-u-ca-gregory-nu-latn',{timeZone:'Asia/Riyadh',day:'numeric',month:'long',year:'numeric'}).format(new Date(ms));
 function notesCard(sid){
   const N=(D.notes&&D.notes[sid])||[];
-  return `<div class="card stack"><h3>ملاحظات المشرف</h3><p class="muted sm">خاصة بك، ولا يراها الطالب.</p>
+  return `<div class="card stack"><h3>ملاحظات المشرف</h3><p class="muted sm">تظهر للطالب في صفحته «اليوم».</p>
     <form id="nf" class="stack" data-sid="${sid}" novalidate><textarea id="nt" rows="3" maxlength="600" placeholder="اكتب ملاحظة عن ${esc(stu(sid).name)}" aria-label="الملاحظة"></textarea>
     <p class="err" id="ne" role="alert"></p><div><button class="btn pri" type="submit">حفظ الملاحظة</button></div></form>
     ${N.length?`<ul class="notes">${N.map(n=>`<li><p>${esc(n.text)}</p><div class="row"><small class="muted">${fmtStamp(n.at)}</small><button class="lnk dngl" data-act="delnote" data-id="${n.id}">${V.cdel==='n'+n.id?'تأكيد الحذف':'حذف'}</button></div></li>`).join('')}</ul>`:'<p class="muted sm">لا توجد ملاحظات بعد.</p>'}</div>`;
@@ -367,7 +377,7 @@ function viewStu(){
   const sid=V.d.sid,s=stu(sid),today=dayKey(now()),{from,to}=rangeOf(),days=daysOf(sid,from,to),st=statsOf(days),p=stageAt(sid,today),cc=calc(sid,today);
   const pre=(v,l)=>`<button class="btn sec sm" data-act="preset" data-v="${v}" aria-pressed="${String(V.d.preset)===String(v)}">${l}</button>`;
   const tile=(b,l,c)=>`<div class="tile ${c||''}"><b>${b}</b><span>${l}</span></div>`;
-  const rows=[...days].reverse().map(d=>{const o=STAT[d.st];return `<tr><td>${longDay(d.k)}</td><td><span class="chip ${o.c}">${stText(d.st,d.k)}</span></td><td>${d.r?fmtMin(d.r.minutes)+' من '+fmtMin(d.r.goal):'—'}</td><td>${d.r?fmtTime(d.r.first):'—'}</td><td>${d.r?(d.r.excuseType==='excuse'?esc(d.r.excuse):d.r.excuseType==='none'?'بدون عذر':''):''}</td><td>${d.p||0}</td></tr>`}).join('');
+  const rows=[...days].reverse().map(d=>{const o=STAT[d.st];return `<tr><td>${longDay(d.k)}</td><td><span class="chip ${o.c}">${stText(d.st,d.k)}</span></td><td>${d.r?fmtMin(d.r.minutes)+' من '+fmtMin(d.r.goal):'—'}</td><td>${d.r?fmtTime(d.r.at):'—'}</td><td>${d.r?(d.r.excuseType==='excuse'?esc(d.r.excuse):d.r.excuseType==='none'?'بدون عذر':''):''}</td><td>${d.p||0}</td></tr>`}).join('');
   const changes=[];let prev=null;
   days.forEach(d=>{const q=stageAt(sid,d.k);if(prev&&(prev.l!==q.l||prev.s!==q.s))changes.push(`<li><span>${stageName(q.l,q.s)}</span><small>${fmtDay(d.k,{day:'numeric',month:'long'})}</small></li>`);prev=q});
   return `<div class="stack"><div><h2>متابعة طالب</h2></div>
@@ -391,7 +401,7 @@ function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
 function buildCSV(sid,from,to){
   const days=daysOf(sid,from,to);
   const head=['التاريخ','اليوم','الحالة','الوقت بالدقائق','الإنجاز اليومي بالدقائق','وقت التسجيل','المستوى','المرحلة','السبب','النقاط'];
-  const lines=days.map(d=>[d.k,DOW_AR[dow(d.k)],stText(d.st,d.k),d.r?d.r.minutes:'',d.r?d.r.goal:'',d.r?fmtTime(d.r.first):'',d.st==='rest'?'':LV[stageAt(sid,d.k).l-1],d.st==='rest'?'':ST[stageAt(sid,d.k).s-1],d.r?(d.r.excuseType==='excuse'?d.r.excuse:d.r.excuseType==='none'?'بدون عذر':''):'',d.p||0].map(csvCell).join(','));
+  const lines=days.map(d=>[d.k,DOW_AR[dow(d.k)],stText(d.st,d.k),d.r?d.r.minutes:'',d.r?d.r.goal:'',d.r?fmtTime(d.r.at):'',d.st==='rest'?'':LV[stageAt(sid,d.k).l-1],d.st==='rest'?'':ST[stageAt(sid,d.k).s-1],d.r?(d.r.excuseType==='excuse'?d.r.excuse:d.r.excuseType==='none'?'بدون عذر':''):'',d.p||0].map(csvCell).join(','));
   return [head.map(csvCell).join(','),...lines].join('\r\n');
 }
 function downloadCSV(name,text){
@@ -452,7 +462,7 @@ function dayDetail(sid,k){
   const its=E.itemsOn(k).map(x=>`<dt>${esc(x.title)}</dt><dd>${E.answer(sid,x.id)===1?'تابعها':'لم يتابعها'}</dd>`).join('');
   return `<h3>${esc(s.name)}</h3><p class="muted">${longDay(k)}</p>
     <p style="margin:10px 0"><span class="chip ${STAT[st].c}">${stText(st,k)}</span></p>
-    ${r?`<dl>${r.minutes?`<dt>الوقت</dt><dd>${fmtMin(r.minutes)} من ${fmtMin(r.goal)}</dd>`:''}<dt>وقت التسجيل</dt><dd>${fmtTime(r.first)}</dd>${r.excuseType?`<dt>السبب</dt><dd>${r.excuseType==='excuse'?esc(r.excuse):'بدون عذر'}</dd>`:''}${its}</dl>`
+    ${r?`<dl>${r.minutes?`<dt>الوقت</dt><dd>${fmtMin(r.minutes)} من ${fmtMin(r.goal)}</dd>`:''}<dt>وقت التسجيل</dt><dd>${fmtTime(r.at)}</dd>${r.excuseType?`<dt>السبب</dt><dd>${r.excuseType==='excuse'?esc(r.excuse):'بدون عذر'}</dd>`:''}${its}</dl>`
     :st==='miss'?'<p>لم يسجّل في هذا اليوم، فلا نقاط وانقطعت السلسلة.</p>':st==='rest'?`<p>${restName(k)}، لا تسجيل فيه ولا يؤثر على السلسلة.</p>${its?`<dl>${its}</dl>`:''}`:'<p>لم يسجّل بعد، والتسجيل مفتوح حتى نهاية اليوم.</p>'}
     ${pp?`<div class="ptsbox"><b>النقاط: ${c.pts[k]}</b><span>${pp.base?`تسجيل ${pp.base}`:''}${pp.early?` · تبكير ${pp.early}`:''}${pp.streak?` · سلسلة ${pp.streak}`:''}${pp.extra?` · مادة إضافية ${pp.extra}`:''}</span></div>`:''}`;
 }
@@ -477,6 +487,7 @@ document.addEventListener('click',async e=>{
   else if(a==='ans'){await act('POST','/api/items/'+t.dataset.id+'/answer',{yes:t.dataset.yes==='1'},t.dataset.yes==='1'?'تم، أحسنت':'تم التسجيل')}
   else if(a==='lb'){V.lb=t.dataset.p;renderView()}
   else if(a==='mycell'){openModal(dayDetail(MYID(),t.dataset.day))}
+  else if(a==='allnotes'){openModal(notesModal(MYID()))}
   else if(a==='hmode'){V.h.mode=t.dataset.m;renderView()}
   else if(a==='hnav'){const d=+t.dataset.d;if(V.h.mode==='day')V.h.day=Math.min(0,V.h.day+d);else V.h.wk=Math.min(0,V.h.wk+d);renderView()}
   else if(a==='open'){V.d.sid=sid;V.tab='stu';renderApp();scrollTo(0,0)}

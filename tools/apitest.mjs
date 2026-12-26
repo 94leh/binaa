@@ -9,7 +9,7 @@ const M=new C('1.1.1.1');
 // login
 let r=await M.r('POST','/api/login',{code:'testmntr9'});ok(r.s===200&&r.j.role==='mentor','mentor login');
 const t0='2026-11-17T12:00:00+03:00'; // Tuesday
-const names=['علي','سعد','هادي','منى','ريم','نور','باسل'];const codes={},ids={};
+const names=['علي','سعد','هادي','فهد','خالد','ناصر','باسل'];const codes={},ids={};
 for(const n of names){r=await M.r('POST','/api/students',{name:n,goal:60},t0);ok(r.s===200&&/^[A-HJKMNP-Z2-9]{8}$/.test(r.j.code),'add '+n);codes[n]=r.j.code;ids[n]=r.j.id}
 r=await M.r('POST','/api/students',{name:'x',goal:1},t0);ok(r.s===400,'goal below min rejected');
 r=await M.r('GET','/api/state',undefined,t0);ok(r.j.students.length===7&&!JSON.stringify(r.j).includes('code'),'mentor state, no codes');
@@ -28,9 +28,9 @@ r=await A.r('GET','/api/state',undefined,'2026-11-22T12:00:00+03:00');
 ok(Object.keys(r.j.checkins['x']||{}).length===0,'sanity');
 const my=Object.keys(r.j.checkins)[0];ok(Object.keys(r.j.checkins).length===1,'only own checkins');
 ok(r.j.students.length===1,'only own student row');
-// points (all registered at 12:00 → early +2): Tue17 ok s1 10+2+0=12; Wed18 ok s2 13; Thu19 excuse s3 6+2+2=10 (excuse keeps streak);
-// Fri20 ok s4 15; Sat rest; Sun22 ok s5 16. week (Sun22) = 16, month = 66
-ok(r.j.lb.week.me.p===16,'week pts '+r.j.lb.week.me.p);ok(r.j.lb.month.me.p===12+13+10+15+16,'month pts '+r.j.lb.month.me.p);
+// points (all registered at 12:00 → early +2): Tue17 ok s1 10+2+0=12; Wed18 ok s2 13; Thu19 excuse s3 5+2+2=9 (excuse keeps streak);
+// Fri20 ok s4 15; Sat rest; Sun22 ok s5 16. week (Sun22) = 16, month = 65
+ok(r.j.lb.week.me.p===16,'week pts '+r.j.lb.week.me.p);ok(r.j.lb.month.me.p===12+13+9+15+16,'month pts '+r.j.lb.month.me.p);
 ok(r.j.lb.week.me.cur===5,'streak 5: excuse and rest day keep it '+r.j.lb.week.me.cur);
 // grace window: Mon 23 at 05:00 (Fajr ~04:40 → cutoff ~06:40) counts as Sun 22; Sun already recorded -> edit allowed
 r=await S['سعد'].r('POST','/api/checkin',{minutes:75},'2026-11-23T05:00:00+03:00');ok(r.s===200,'grace checkin');
@@ -54,13 +54,13 @@ r=await M.r('POST','/api/students/'+ids['هادي']+'/plan',{name:'',goal:60,lev
 r=await M.r('GET','/api/state',undefined,'2026-11-23T12:00:00+03:00');{const h=r.j.students.find(s=>s.id===ids['هادي']),sl=r.j.stages[ids['هادي']];ok(h.goal===90&&h.name==='هادي ع'&&sl[sl.length-1].l===2&&sl[sl.length-1].s===1,'plan saved')}
 r=await M.r('POST','/api/students',{name:'جديد'},t0);ok(r.s===200&&r.j.code,'add student by name only');
 r=await M.r('POST','/api/students/'+r.j.id+'/archive');
-// early points: first registration time counts, editing later keeps it
-// سعد: Sun22 ok via grace after midnight (early 0) → 10; Mon23 miss; Tue24 08:00 'no' then edited 20:00 to ok → 10+4+0 = 14. week = 24
+// early points use the LAST registration/edit time
+// سعد: Sun22 ok via grace after midnight (early 0) → 10; Mon23 miss; Tue24 08:00 'no' (5+4) then edited 20:00 to ok → 10+1+0 = 11. week = 21
 const Sa=S['سعد'];
 r=await Sa.r('POST','/api/checkin',{minutes:0,excuseType:'none'},'2026-11-24T08:00:00+03:00');ok(r.s===200,'early checkin');
-r=await Sa.r('GET','/api/state',undefined,'2026-11-24T09:00:00+03:00');ok(r.j.lb.week.me.p===10+3+4,'early no-excuse pts '+r.j.lb.week.me.p);
+r=await Sa.r('GET','/api/state',undefined,'2026-11-24T09:00:00+03:00');ok(r.j.lb.week.me.p===10+5+4,'early no-excuse pts '+r.j.lb.week.me.p);
 r=await Sa.r('POST','/api/checkin',{minutes:75},'2026-11-24T20:00:00+03:00');ok(r.s===200,'edit later');
-r=await Sa.r('GET','/api/state',undefined,'2026-11-24T20:00:00+03:00');ok(r.j.lb.week.me.p===24,'edit keeps early pts '+r.j.lb.week.me.p);
+r=await Sa.r('GET','/api/state',undefined,'2026-11-24T20:00:00+03:00');ok(r.j.lb.week.me.p===21,'edit uses last time '+r.j.lb.week.me.p);
 // extra items
 r=await M.r('POST','/api/items',{title:'درس الأربعاء',day:'2026-11-25'},'2026-11-24T12:00:00+03:00');ok(r.s===200&&r.j.id,'item add');const itm=r.j.id;
 r=await M.r('POST','/api/items',{title:'قديم',day:'2026-11-20'},'2026-11-24T12:00:00+03:00');ok(r.s===400,'item in past rejected');
@@ -72,11 +72,12 @@ r=await Sa.r('POST','/api/items/'+itm+'/answer',{yes:true},'2026-11-25T12:00:00+
 r=await Sa.r('GET','/api/state',undefined,'2026-11-25T12:00:00+03:00');ok(r.j.lb.week.me.p===before+5,'item +5 '+before+'→'+r.j.lb.week.me.p);ok(Object.keys(r.j.answers).length===1,'only own answers');
 r=await Sa.r('POST','/api/items/'+itm+'/answer',{yes:true},'2026-11-26T12:00:00+03:00');ok(r.s===400,'answer after day blocked');
 r=await Sa.r('POST','/api/items',{title:'x',day:'2026-11-29'});ok(r.s===403,'student cannot add item');
-// notes (mentor only, never sent to students)
+// notes: mentor writes, the student sees only his own
 r=await M.r('POST','/api/students/'+ids['سعد']+'/notes',{text:'ملاحظة سرية'});ok(r.s===200&&r.j.id,'note add');const nid=r.j.id;
 r=await M.r('POST','/api/students/'+ids['سعد']+'/notes',{text:'  '});ok(r.s===400,'empty note rejected');
 r=await M.r('GET','/api/state');ok(r.j.notes[ids['سعد']][0].text==='ملاحظة سرية','note in mentor state');
-r=await Sa.r('GET','/api/state');ok(!JSON.stringify(r.j).includes('ملاحظة سرية'),'note hidden from student');
+r=await Sa.r('GET','/api/state');ok(r.j.notes[ids['سعد']][0].text==='ملاحظة سرية','student sees own note');
+r=await S['باسل'].r('GET','/api/state');ok(!JSON.stringify(r.j).includes('ملاحظة سرية'),'other student does not see it');
 r=await Sa.r('POST','/api/students/'+ids['سعد']+'/notes',{text:'x'});ok(r.s===403,'student cannot add note');
 r=await M.r('DELETE','/api/notes/'+nid);ok(r.s===200,'note delete');
 r=await M.r('DELETE','/api/items/'+itm);ok(r.s===200,'item delete');
@@ -92,16 +93,16 @@ r=await M.r('POST','/api/students/'+ids['علي']+'/stage',{level:4,stage:1});ok
 r=await A.r('POST','/api/checkin',{minutes:200},'2026-11-24T12:00:00+03:00');
 r=await M.r('GET','/api/state',undefined,'2026-11-24T12:00:00+03:00');const rc=r.j.checkins[ids['علي']]['2026-11-24'];ok(rc&&rc.level===2&&rc.stage===3,'checkin snapshots stage');ok(r.j.checkins[ids['علي']]['2026-11-17'].level===1,'old unchanged');
 // archive/restore/delete
-r=await M.r('DELETE','/api/students/'+ids['نور']);ok(r.s===400,'cannot delete active');
-r=await M.r('POST','/api/students/'+ids['نور']+'/archive');ok(r.s===200,'archive');
-r=await S['نور'].r('GET','/api/state');ok(r.s===401,'archived session dead');
-const X=new C('9.9.9.9');r=await X.r('POST','/api/login',{code:codes['نور']});ok(r.s===401&&r.j.error.includes('مؤرشف'),'archived login msg');
-r=await M.r('POST','/api/students/'+ids['نور']+'/restore');r=await X.r('POST','/api/login',{code:codes['نور']});ok(r.s===200,'restore login');
-r=await M.r('POST','/api/students/'+ids['نور']+'/archive');r=await M.r('DELETE','/api/students/'+ids['نور']);ok(r.s===200,'perm delete');
+r=await M.r('DELETE','/api/students/'+ids['ناصر']);ok(r.s===400,'cannot delete active');
+r=await M.r('POST','/api/students/'+ids['ناصر']+'/archive');ok(r.s===200,'archive');
+r=await S['ناصر'].r('GET','/api/state');ok(r.s===401,'archived session dead');
+const X=new C('9.9.9.9');r=await X.r('POST','/api/login',{code:codes['ناصر']});ok(r.s===401&&r.j.error.includes('مؤرشف'),'archived login msg');
+r=await M.r('POST','/api/students/'+ids['ناصر']+'/restore');r=await X.r('POST','/api/login',{code:codes['ناصر']});ok(r.s===200,'restore login');
+r=await M.r('POST','/api/students/'+ids['ناصر']+'/archive');r=await M.r('DELETE','/api/students/'+ids['ناصر']);ok(r.s===200,'perm delete');
 // new code revokes
-r=await M.r('POST','/api/students/'+ids['منى']+'/code');const nc=r.j.code;ok(/^[A-Z2-9]{8}$/.test(nc)&&nc!==codes['منى'],'new code');
-r=await S['منى'].r('GET','/api/state');ok(r.s===401,'old session revoked');
-const Y=new C('8.8.8.8');r=await Y.r('POST','/api/login',{code:codes['منى']});ok(r.s===401,'old code dead');
+r=await M.r('POST','/api/students/'+ids['فهد']+'/code');const nc=r.j.code;ok(/^[A-Z2-9]{8}$/.test(nc)&&nc!==codes['فهد'],'new code');
+r=await S['فهد'].r('GET','/api/state');ok(r.s===401,'old session revoked');
+const Y=new C('8.8.8.8');r=await Y.r('POST','/api/login',{code:codes['فهد']});ok(r.s===401,'old code dead');
 // lockout
 const L=new C('7.7.7.7');let last;for(let i=0;i<9;i++)last=await L.r('POST','/api/login',{code:'AAAAAAAA'},'2026-11-24T12:00:00+03:00');
 ok(last.s===429,'lockout 429');r=await L.r('POST','/api/login',{code:'testmntr9'},'2026-11-24T12:05:00+03:00');ok(r.s===429,'locked even with right code');

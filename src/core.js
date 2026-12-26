@@ -6,7 +6,7 @@ const DAY=864e5,HR=36e5;
 const GRACE=2*HR;
 /* النقاط: العبرة بالتحضير (التسجيل اليومي)، لا بعدد الساعات.
    نقاط التسجيل حسب النتيجة + نقاط التبكير + نقاط السلسلة. من لم يسجّل: صفر وتنقطع سلسلته. */
-const KIND_PTS={ok:10,ex:6,no:3};
+const KIND_PTS={ok:10,ex:5,no:5}; /* بعذر وبلا عذر نفس النقاط حتى لا يُصطنع العذر */
 const EARLY=[{until:12,p:4},{until:18,p:2},{until:24,p:1}]; /* بتوقيت الرياض: قبل 12 ظهرًا، قبل 6 مساءً، قبل منتصف الليل */
 const STREAK_MAX=6,EXTRA_PTS=5;
 const addDays=(k,n)=>new Date(Date.parse(k+'T00:00:00Z')+n*DAY).toISOString().slice(0,10);
@@ -26,7 +26,7 @@ const cutoff=k=>fajr(k)+GRACE;                 /* بداية يوم k */
 const dayEnd=k=>cutoff(addDays(k,1));          /* نهاية يوم k */
 function dayKey(ms){const c=civil(ms);return ms<cutoff(c)?addDays(c,-1):c}
 const weekStart=k=>addDays(k,-dow(k));         /* الأسبوع يبدأ الأحد */
-/* نقاط التبكير لتسجيلٍ أول وقته ms ليوم k. بعد منتصف الليل (مهلة الفجر) لا نقاط تبكير. */
+/* نقاط التبكير لتسجيلٍ وقته ms (وقت آخر تسجيل أو تعديل) ليوم k. بعد منتصف الليل (مهلة الفجر) لا نقاط تبكير. */
 function earlyPts(k,ms){
   if(!ms||civil(ms)!==k)return 0;
   const h=new Date(ms+3*HR).getUTCHours();
@@ -37,7 +37,7 @@ const periodLo=(p,today)=>p==='week'?weekStart(today):today.slice(0,7)+'-01';
 const REQ=['ok','ex','no','miss'];
 
 /* D = {cfg:{rest:[{from,dow}],extra:[days]}, students:[{id,name,goal,since,archived}],
-        checkins:{sid:{day:{minutes,goal,level,stage,excuseType,excuse,first}}}, stages:{sid:[{from,l,s}]},
+        checkins:{sid:{day:{minutes,goal,level,stage,excuseType,excuse,at}}}, stages:{sid:[{from,l,s}]},
         items:[{id,day,title}], answers:{sid:{itemId:1|0}}} */
 function makeEngine(D){
   const cfg=D.cfg,items=D.items||[],answers=D.answers||{};
@@ -65,7 +65,7 @@ function makeEngine(D){
       if(st==='rest'||st==='open'||st==='na')continue;
       if(st==='miss'){cur=0;pts[k]=0;continue}
       cur++;best=Math.max(best,cur);
-      const r=rec(sid,k),base=KIND_PTS[st],early=earlyPts(k,r.first),streak=Math.min(cur-1,STREAK_MAX);
+      const r=rec(sid,k),base=KIND_PTS[st],early=earlyPts(k,r.at),streak=Math.min(cur-1,STREAK_MAX);
       pts[k]=base+early+streak;parts[k]={kind:st,base,early,streak,day:cur,extra:0};
     }
     for(const x of items){
