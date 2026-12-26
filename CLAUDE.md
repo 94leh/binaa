@@ -9,6 +9,7 @@ Study-tracking app for ~12 adult students plus one mentor. Students log daily st
 - `src/worker.js`: Cloudflare Worker, API under `/api/*`, D1 database (binding `DB`), serves `public/` via `ASSETS`.
 - `src/core.js`: shared pure logic (Fajr cutoff, rest day, status, streak, points). Used by the Worker AND inlined into the client.
 - `client/app.js`, `client/style.css`: client source. `python3 tools/build.py` builds `public/index.html` (commit the built file; Cloudflare only runs `npx wrangler deploy`).
+- `client/demo.js` → `public/demo.html` (served at `/demo`, built by `tools/build.py` together with index.html): the SAME app.js with a fake in-browser backend (localStorage, fake data, no login; pick mentor or a student). For showing the mentor how it works. When you add or change an API route in worker.js, mirror it in `dApi` in demo.js.
 - `tools/apitest.mjs`: API test suite (needs `wrangler dev --local --port 8787` and `.dev.vars`).
 - Secrets (set in Cloudflare, never commit): `MENTOR_CODE`, `APP_SECRET`. Local `.dev.vars`: also `ALLOW_TEST_TIME=1` enables `X-Test-Now` header (and `?t=ISO` in the client) to fake the time.
 - Deploy: push to `main` (Cloudflare Workers GitHub integration). Live: https://binaa.bus94leh.workers.dev/

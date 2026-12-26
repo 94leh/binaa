@@ -11,7 +11,7 @@ Written 2026-12-26 from the original design conversation. Read `CLAUDE.md` first
 ## 2. What Binaa ("بناء") is
 Arabic-only (RTL) study-tracking web app for about 12 adult students and one mentor (المشرف). Students check in daily with study minutes; points, streaks and a top-5 leaderboard motivate them; the mentor sees everyone. The owner will show it to the mentor, so clarity and polish matter. Name "بناء" = building; visual motif is a 9-brick building (3 floors x 3 stages).
 
-Live site: https://binaa.bus94leh.workers.dev/  (real app). The old `/demo` page was removed on 2026-12-26 at the owner's request (it showed the outdated v2 design).
+Live site: https://binaa.bus94leh.workers.dev/  (real app). `/demo` = v3 demo built from the same client code (`client/demo.js`: fake backend in the browser, data in localStorage, mentor/student picker, "تبديل المستخدم" bar, reset button). Not linked from the login page (owner's wish); he shares the link directly.
 
 ## 3. Infrastructure and deployment
 - Repo: GitHub `94leh/binaa`, branch `main`. Cloudflare Workers GitHub integration builds on push with deploy command `npx wrangler deploy`. The built `public/index.html` is committed (build step is NOT run by Cloudflare).
