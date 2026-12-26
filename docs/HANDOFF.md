@@ -11,7 +11,7 @@ Written 2026-12-26 from the original design conversation. Read `CLAUDE.md` first
 ## 2. What Binaa ("بناء") is
 Arabic-only (RTL) study-tracking web app for about 12 adult students and one mentor (المشرف). Students check in daily with study minutes; points, streaks and a top-5 leaderboard motivate them; the mentor sees everyone. The owner will show it to the mentor, so clarity and polish matter. Name "بناء" = building; visual motif is a 9-brick building (3 floors x 3 stages).
 
-Live site: https://binaa.bus94leh.workers.dev/  (real app). `/demo` = old fake-data demo (localStorage only, buttons "دخول كمشرف / دخول كطالب", no real codes), linked from the real login page.
+Live site: https://binaa.bus94leh.workers.dev/  (real app). The old `/demo` page was removed on 2026-12-26 at the owner's request (it showed the outdated v2 design).
 
 ## 3. Infrastructure and deployment
 - Repo: GitHub `94leh/binaa`, branch `main`. Cloudflare Workers GitHub integration builds on push with deploy command `npx wrangler deploy`. The built `public/index.html` is committed (build step is NOT run by Cloudflare).
@@ -24,7 +24,7 @@ Live site: https://binaa.bus94leh.workers.dev/  (real app). `/demo` = old fake-d
 - `src/worker.js`: whole backend. Routes: `POST /api/login`, `POST /api/logout`, `GET /api/state`; student: `POST /api/checkin`, `POST /api/goal`; mentor: `POST /api/students`, `POST /api/students/:id/{code,archive,restore,stage}`, `DELETE /api/students/:id` (archived only), `POST /api/settings` (minGoal 15-180), `POST /api/rest` (dow), `POST /api/holidays`, `DELETE /api/holidays/:day`. Arabic error messages. Non-API requests go to `env.ASSETS.fetch` plus security headers (CSP allows inline script/style and Google Fonts).
 - `src/core.js`: pure logic shared by Worker and client (`makeEngine(D)`): Fajr/dayKey/dayEnd, isRest, status, calc (points/streak), board, stageAt, missRun. In the client build, the block between `//#worker-only-start` and `//#worker-only-end` markers is stripped; the Worker sets `globalThis.adhan` from `src/vendor/adhan.js` (esbuild ESM bundle of adhan 4.4.6); the client inlines `client/vendor/adhan.umd.min.js`.
 - `client/app.js` and `client/style.css`: UI source. `python3 tools/build.py` inlines CSS, adhan UMD, core.js and app.js into `public/index.html` (one self-contained page, Google Fonts IBM Plex Sans Arabic + Noto Kufi Arabic).
-- `public/demo.html`: copy of the old v2 standalone demo from commit bb011e5. Untouched since.
+- (removed) `public/demo.html`: old v2 standalone demo; recoverable from git history if ever needed.
 - `tools/apitest.mjs`: API test suite (about 71 checks). `/home/claude` scratch files like `uitest.js` (Playwright, 19 checks), `seed.mjs` were NOT committed; recreate if needed.
 - Client state: global `D` (server snapshot), `E=makeEngine(D)`, `V` view state, `api()` helper (401 returns to login), `act()` runs a mutation then reloads state and re-renders. Auto refresh every 90 s only on tabs without forms (home/lb/me) and when no dialog/input is focused.
 
